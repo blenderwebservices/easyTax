@@ -27,6 +27,13 @@ class DatabaseSeeder extends Seeder
                 'codigo_postal' => '06600',
                 'sat_sync_connected' => true,
                 'sat_last_synced_at' => now()->subMinutes(15),
+                'fiel_configurada' => true,
+                'fiel_vigencia' => now()->addYears(2),
+                'fiel_password' => 'ClaveFiel2026*',
+                'csd_configurado' => true,
+                'csd_numero_serie' => '30001000000500003412',
+                'csd_vigencia' => now()->addYears(3),
+                'csd_password' => 'ClaveCsd2026*',
             ]
         );
 
@@ -76,7 +83,7 @@ class DatabaseSeeder extends Seeder
         for ($i = 1; $i <= 42; $i++) {
             $cliente = $clientes[($i - 1) % count($clientes)];
             $concepto = $conceptosIngreso[($i - 1) % count($conceptosIngreso)];
-            
+
             // Subtotales variables para sumar aprox 150,000
             $subtotal = round(3200 + (sin($i) * 1200) + (($i % 5) * 450), 2);
             $sumaIngresos += $subtotal;
@@ -91,7 +98,7 @@ class DatabaseSeeder extends Seeder
                 'uuid' => (string) Str::uuid(),
                 'tipo' => 'ingreso',
                 'serie' => 'FAC',
-                'folio' => str_pad((string)(100 + $i), 5, '0', STR_PAD_LEFT),
+                'folio' => str_pad((string) (100 + $i), 5, '0', STR_PAD_LEFT),
                 'emisor_rfc' => $user->rfc,
                 'emisor_nombre' => $user->razon_social,
                 'receptor_rfc' => $cliente['rfc'],
@@ -138,7 +145,7 @@ class DatabaseSeeder extends Seeder
                 'uuid' => (string) Str::uuid(),
                 'tipo' => 'egreso',
                 'serie' => 'GTO',
-                'folio' => str_pad((string)(500 + $j), 5, '0', STR_PAD_LEFT),
+                'folio' => str_pad((string) (500 + $j), 5, '0', STR_PAD_LEFT),
                 'emisor_rfc' => $prov['rfc'],
                 'emisor_nombre' => $prov['nombre'],
                 'receptor_rfc' => $user->rfc,

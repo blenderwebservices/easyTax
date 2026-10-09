@@ -4,7 +4,6 @@ namespace App\Filament\Widgets;
 
 use App\Models\ComprobanteFiscal;
 use App\Models\User;
-use Filament\Tables\Columns\BadgeColumn;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -51,7 +50,7 @@ class UltimosCfdisWidget extends TableWidget
 
                 TextColumn::make('folio')
                     ->label('Folio')
-                    ->formatStateUsing(fn ($record) => ($record->serie ? $record->serie . '-' : '') . $record->folio)
+                    ->formatStateUsing(fn ($record) => ($record->serie ? $record->serie.'-' : '').$record->folio)
                     ->weight('bold')
                     ->searchable(),
 

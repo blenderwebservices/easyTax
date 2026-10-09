@@ -18,6 +18,8 @@ class User extends Authenticatable implements FilamentUser
     protected $hidden = [
         'password',
         'remember_token',
+        'fiel_password',
+        'csd_password',
     ];
 
     protected function casts(): array
@@ -27,6 +29,12 @@ class User extends Authenticatable implements FilamentUser
             'password' => 'hashed',
             'sat_sync_connected' => 'boolean',
             'sat_last_synced_at' => 'datetime',
+            'fiel_password' => 'encrypted',
+            'csd_password' => 'encrypted',
+            'fiel_configurada' => 'boolean',
+            'csd_configurado' => 'boolean',
+            'fiel_vigencia' => 'datetime',
+            'csd_vigencia' => 'datetime',
         ];
     }
 

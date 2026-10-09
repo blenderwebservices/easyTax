@@ -97,4 +97,26 @@ class EasyTaxAppTest extends TestCase
         $response->assertStatus(200);
         $response->assertHeader('Content-Type', 'application/xml');
     }
+
+    public function test_cfdi_pdf_printable_view_accessible(): void
+    {
+        $cfdi = ComprobanteFiscal::first();
+        $this->assertNotNull($cfdi);
+
+        $response = $this->get(route('cfdi.pdf', ['id' => $cfdi->id]));
+        $response->assertStatus(200);
+        $response->assertSee('CFDI 4.0');
+        $response->assertSee('Folio Fiscal (UUID SAT)');
+        $response->assertSee('Cadena Original del Timbre Fiscal Digital del SAT');
+    }
+
+    public function test_user_has_fiel_and_csd_configured(): void
+    {
+        $user = User::where('email', 'juan.perez@easytax.mx')->first();
+        $this->assertTrue($user->fiel_configurada);
+        $this->assertTrue($user->csd_configurado);
+        $this->assertEquals('30001000000500003412', $user->csd_numero_serie);
+        $this->assertNotNull($user->fiel_password);
+        $this->assertNotNull($user->csd_password);
+    }
 }

@@ -16,7 +16,7 @@ return new class extends Migration
             $table->unsignedSmallInteger('anio');
             $table->string('regimen_fiscal')->default('actividad_empresarial');
             $table->enum('tipo_declaracion', ['normal', 'complementaria'])->default('normal');
-            
+
             // Cifras base
             $table->decimal('ingresos_totales', 14, 2)->default(0);
             $table->decimal('deducciones_totales', 14, 2)->default(0);

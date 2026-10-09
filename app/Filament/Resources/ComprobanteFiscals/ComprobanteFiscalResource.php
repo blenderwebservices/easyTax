@@ -20,7 +20,7 @@ class ComprobanteFiscalResource extends Resource
 {
     protected static ?string $model = ComprobanteFiscal::class;
 
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-document-text';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-document-text';
 
     protected static ?string $navigationLabel = 'Facturas y CFDI 4.0';
 
@@ -28,7 +28,7 @@ class ComprobanteFiscalResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Facturas y CFDI 4.0';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Gestión Fiscal';
+    protected static string|UnitEnum|null $navigationGroup = 'Gestión Fiscal';
 
     protected static ?int $navigationSort = 3;
 

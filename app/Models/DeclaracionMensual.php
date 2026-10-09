@@ -80,7 +80,7 @@ class DeclaracionMensual extends Model
 
         $this->calcular();
         $this->estado = 'presentada';
-        $this->folio_recepcion_sat = 'OP-' . mt_rand(10000000, 99999999);
+        $this->folio_recepcion_sat = 'OP-'.mt_rand(10000000, 99999999);
         $this->linea_captura_sat = sprintf(
             '%04d %04d %04d %04d %04d',
             mt_rand(1000, 9999),
@@ -90,11 +90,11 @@ class DeclaracionMensual extends Model
             mt_rand(1000, 9999)
         );
         $this->fecha_presentacion = now();
-        $this->fecha_limite_pago = now()->addDays(17)->endOfMonth()->isPast() 
-            ? now()->addDays(17) 
+        $this->fecha_limite_pago = now()->addDays(17)->endOfMonth()->isPast()
+            ? now()->addDays(17)
             : now()->day(17)->addMonth();
 
-        $this->sello_digital_sat = base64_encode(hash('sha256', $this->folio_recepcion_sat . now()->timestamp, true));
+        $this->sello_digital_sat = base64_encode(hash('sha256', $this->folio_recepcion_sat.now()->timestamp, true));
         $this->cadena_original = "||2.0|{$this->user?->rfc}|{$this->anio}|{$this->mes}|{$this->total_a_pagar}|{$this->folio_recepcion_sat}||";
         $this->save();
     }
@@ -114,12 +114,12 @@ class DeclaracionMensual extends Model
             10 => 'Octubre',
             11 => 'Noviembre',
             12 => 'Diciembre',
-            default => 'Mes ' . $mes,
+            default => 'Mes '.$mes,
         };
     }
 
     public function getNombrePeriodoAttribute(): string
     {
-        return self::nombreMes($this->mes) . ' ' . $this->anio;
+        return self::nombreMes($this->mes).' '.$this->anio;
     }
 }

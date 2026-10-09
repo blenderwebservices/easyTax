@@ -13,13 +13,13 @@ use UnitEnum;
 
 class AsistenteDeclaracion extends Page
 {
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-calculator';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-calculator';
 
     protected static ?string $navigationLabel = 'Asistente de Declaración';
 
     protected static ?string $title = 'Asistente de Declaración Mensual SAT';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Gestión Fiscal';
+    protected static string|UnitEnum|null $navigationGroup = 'Gestión Fiscal';
 
     protected static ?int $navigationSort = 1;
 
@@ -27,31 +27,48 @@ class AsistenteDeclaracion extends Page
 
     // Wizard state
     public int $step = 1;
+
     public string $regimen = 'actividad_empresarial';
+
     public int $mes = 10;
+
     public int $anio = 2026;
 
     // Financial values
     public float $ingresosTotales = 150000.00;
+
     public float $deduccionesTotales = 85000.00;
+
     public float $retenciones = 5000.00;
+
     public int $numFacturasEmitidas = 42;
+
     public int $numFacturasRecibidas = 18;
 
     // Calculation results
     public float $baseGravable = 0.00;
+
     public float $isrDeterminado = 0.00;
+
     public float $isrAPagar = 0.00;
+
     public float $ivaTrasladado = 0.00;
+
     public float $ivaAcreditable = 0.00;
+
     public float $ivaAPagar = 0.00;
+
     public float $totalAPagar = 0.00;
 
     // Submission outcome
     public ?string $folioRecepcion = null;
+
     public ?string $lineaCaptura = null;
+
     public ?string $fechaPresentacion = null;
+
     public ?string $fechaLimitePago = null;
+
     public ?int $declaracionGuardadaId = null;
 
     public function mount(): void

@@ -20,7 +20,7 @@ class DeclaracionMensualResource extends Resource
 {
     protected static ?string $model = DeclaracionMensual::class;
 
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-document-chart-bar';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-document-chart-bar';
 
     protected static ?string $navigationLabel = 'Historial de Declaraciones';
 
@@ -28,7 +28,7 @@ class DeclaracionMensualResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Declaraciones Fiscales';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Gestión Fiscal';
+    protected static string|UnitEnum|null $navigationGroup = 'Gestión Fiscal';
 
     protected static ?int $navigationSort = 2;
 

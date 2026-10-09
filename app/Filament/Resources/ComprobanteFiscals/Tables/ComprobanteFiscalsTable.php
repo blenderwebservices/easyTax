@@ -38,7 +38,7 @@ class ComprobanteFiscalsTable
 
                 TextColumn::make('folio')
                     ->label('Serie / Folio')
-                    ->formatStateUsing(fn (ComprobanteFiscal $record) => ($record->serie ? $record->serie . '-' : '') . $record->folio)
+                    ->formatStateUsing(fn (ComprobanteFiscal $record) => ($record->serie ? $record->serie.'-' : '').$record->folio)
                     ->weight('bold')
                     ->fontFamily('mono')
                     ->searchable(),
@@ -46,13 +46,13 @@ class ComprobanteFiscalsTable
                 TextColumn::make('emisor_nombre')
                     ->label('Emisor')
                     ->limit(22)
-                    ->tooltip(fn ($record) => $record->emisor_rfc . ' - ' . $record->emisor_nombre)
+                    ->tooltip(fn ($record) => $record->emisor_rfc.' - '.$record->emisor_nombre)
                     ->searchable(),
 
                 TextColumn::make('receptor_nombre')
                     ->label('Receptor')
                     ->limit(22)
-                    ->tooltip(fn ($record) => $record->receptor_rfc . ' - ' . $record->receptor_nombre)
+                    ->tooltip(fn ($record) => $record->receptor_rfc.' - '.$record->receptor_nombre)
                     ->searchable(),
 
                 TextColumn::make('fecha_emision')
@@ -128,10 +128,18 @@ class ComprobanteFiscalsTable
                     ->label('¿Es Deducible?'),
             ])
             ->recordActions([
+                Action::make('ver_pdf')
+                    ->label('PDF')
+                    ->icon('heroicon-o-document-text')
+                    ->color('info')
+                    ->tooltip('Ver o Imprimir Representación Impresa CFDI 4.0')
+                    ->url(fn (ComprobanteFiscal $record) => route('cfdi.pdf', ['id' => $record->id]))
+                    ->openUrlInNewTab(),
                 Action::make('descargar_xml')
-                    ->label('XML CFDI')
+                    ->label('XML')
                     ->icon('heroicon-o-arrow-down-tray')
                     ->color('gray')
+                    ->tooltip('Descargar XML del SAT con Timbre Fiscal Digital')
                     ->url(fn (ComprobanteFiscal $record) => route('cfdi.xml', ['id' => $record->id]))
                     ->openUrlInNewTab(),
                 ViewAction::make(),

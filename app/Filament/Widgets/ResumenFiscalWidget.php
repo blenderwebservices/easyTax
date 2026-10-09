@@ -54,7 +54,7 @@ class ResumenFiscalWidget extends StatsOverviewWidget
         $ivaAPagar = max(0, $ivaTrasladado - $ivaAcreditable);
         $totalImpuestos = $isrAPagar + $ivaAPagar;
 
-        $format = fn ($num) => '$' . number_format($num, 2, '.', ',') . ' MXN';
+        $format = fn ($num) => '$'.number_format($num, 2, '.', ',').' MXN';
 
         return [
             Stat::make('Ingresos Cobrados (Base ISR)', $format($ingresos))
@@ -75,7 +75,7 @@ class ResumenFiscalWidget extends StatsOverviewWidget
                 ->color('success')
                 ->chart([18000, 22000, 25000, 28000, 27500, $totalImpuestos]),
 
-            Stat::make('Retenciones por Clientes (ISR)', '-' . $format($retenciones))
+            Stat::make('Retenciones por Clientes (ISR)', '-'.$format($retenciones))
                 ->description('Impuestos retenidos acreditables a tu favor')
                 ->descriptionIcon('heroicon-m-shield-check')
                 ->color('warning'),

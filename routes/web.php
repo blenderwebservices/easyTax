@@ -29,6 +29,13 @@ Route::get('/acuse-sat/{id}', function ($id) {
     return view('sat.acuse', compact('declaracion'));
 })->name('acuse.sat');
 
+// Representación impresa oficial de CFDI 4.0 (PDF / Imprimible)
+Route::get('/cfdi/{id}/pdf', function ($id) {
+    $cfdi = ComprobanteFiscal::with('user')->findOrFail($id);
+
+    return view('sat.cfdi-pdf', compact('cfdi'));
+})->name('cfdi.pdf');
+
 // Descarga de archivo XML CFDI 4.0 simulado
 Route::get('/cfdi/{id}/xml', function ($id) {
     $cfdi = ComprobanteFiscal::with('user')->findOrFail($id);

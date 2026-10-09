@@ -18,10 +18,15 @@ class RegimenFiscalWidget extends Widget
     protected int|string|array $columnSpan = 'full';
 
     public bool $isSyncing = false;
+
     public bool $syncComplete = true;
+
     public string $regimen = 'actividad_empresarial';
+
     public ?string $ultimaSincronizacion = null;
+
     public int $totalEmitidas = 42;
+
     public int $totalRecibidas = 18;
 
     public function mount(): void
@@ -45,7 +50,7 @@ class RegimenFiscalWidget extends Widget
 
             Notification::make()
                 ->title('Régimen Fiscal Actualizado')
-                ->body('El motor de cálculo tributario ha sido configurado a: ' . $user->regimen_nombre)
+                ->body('El motor de cálculo tributario ha sido configurado a: '.$user->regimen_nombre)
                 ->success()
                 ->send();
 
