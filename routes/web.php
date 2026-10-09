@@ -1,0 +1,66 @@
+<?php
+
+use App\Models\ComprobanteFiscal;
+use App\Models\DeclaracionMensual;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
+
+// Landing page interactiva basada en docs/landing.html
+Route::get('/', function () {
+    return view('landing');
+});
+
+// Acceso Demo Rápido de 1 clic al panel Filament
+Route::get('/demo-login', function () {
+    $user = User::where('email', 'juan.perez@easytax.mx')->first();
+    if (! $user) {
+        $user = User::first();
+    }
+    Auth::login($user);
+
+    return redirect('/admin');
+})->name('demo.login');
+
+// Acuse oficial de recibo del SAT (PDF / Imprimible)
+Route::get('/acuse-sat/{id}', function ($id) {
+    $declaracion = DeclaracionMensual::with('user')->findOrFail($id);
+
+    return view('sat.acuse', compact('declaracion'));
+})->name('acuse.sat');
+
+// Descarga de archivo XML CFDI 4.0 simulado
+Route::get('/cfdi/{id}/xml', function ($id) {
+    $cfdi = ComprobanteFiscal::with('user')->findOrFail($id);
+
+    $xml = <<<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    Version="4.0" Serie="{$cfdi->serie}" Folio="{$cfdi->folio}" Fecha="{$cfdi->fecha_emision->format('Y-m-d\TH:i:s')}"
+    FormaPago="{$cfdi->forma_pago}" SubTotal="{$cfdi->subtotal}" Descuento="{$cfdi->descuento}"
+    Moneda="MXN" Total="{$cfdi->total}" TipoDeComprobante="I" MetodoPago="{$cfdi->metodo_pago}"
+    LugarExpedicion="06600">
+    <cfdi:Emisor Rfc="{$cfdi->emisor_rfc}" Nombre="{$cfdi->emisor_nombre}" RegimenFiscal="612"/>
+    <cfdi:Receptor Rfc="{$cfdi->receptor_rfc}" Nombre="{$cfdi->receptor_nombre}" UsoCFDI="{$cfdi->uso_cfdi}" DomicilioFiscalReceptor="03100" RegimenFiscalReceptor="601"/>
+    <cfdi:Conceptos>
+        <cfdi:Concepto ClaveProdServ="80141600" Cantidad="1" ClaveUnidad="E48" Descripcion="{$cfdi->concepto_principal}" ValorUnitario="{$cfdi->subtotal}" Importe="{$cfdi->subtotal}">
+            <cfdi:Impuestos>
+                <cfdi:Traslados>
+                    <cfdi:Traslado Base="{$cfdi->subtotal}" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="{$cfdi->iva_trasladado}"/>
+                </cfdi:Traslados>
+            </cfdi:Impuestos>
+        </cfdi:Concepto>
+    </cfdi:Conceptos>
+    <cfdi:Complemento>
+        <tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital"
+            UUID="{$cfdi->uuid}" FechaTimbrado="{$cfdi->fecha_emision->format('Y-m-d\TH:i:s')}"
+            RfcProvCertif="SAT970701NN3" SelloCFD="demo_sello_cfd..." NoCertificadoSAT="00001000000504465028"/>
+    </cfdi:Complemento>
+</cfdi:Comprobante>
+XML;
+
+    return response($xml, 200, [
+        'Content-Type' => 'application/xml',
+        'Content-Disposition' => "attachment; filename=\"CFDI-{$cfdi->uuid}.xml\"",
+    ]);
+})->name('cfdi.xml');
