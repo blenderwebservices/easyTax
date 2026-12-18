@@ -58,6 +58,11 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(SincronizacionSat::class);
     }
 
+    public function documentosFiscales(): HasMany
+    {
+        return $this->hasMany(DocumentoFiscal::class);
+    }
+
     public function getRegimenNombreAttribute(): string
     {
         return match ($this->regimen_fiscal) {

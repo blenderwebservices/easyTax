@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DocumentoFiscalController;
 use App\Models\ComprobanteFiscal;
 use App\Models\DeclaracionMensual;
 use App\Models\User;
@@ -81,3 +82,12 @@ XML;
         'Content-Disposition' => "attachment; filename=\"CFDI-{$cfdi->uuid}.xml\"",
     ]);
 })->name('cfdi.xml');
+
+// Descarga y vista imprimible de documentos fiscales SAT (solo última versión solicitada por usuario)
+Route::middleware('auth')->group(function () {
+    Route::get('/documentos-fiscales/{tipo}/descargar/{folio}', [DocumentoFiscalController::class, 'descargar'])
+        ->name('documentos-fiscales.descargar');
+
+    Route::get('/documentos-fiscales/{tipo}/vista/{folio}', [DocumentoFiscalController::class, 'vista'])
+        ->name('documentos-fiscales.vista');
+});
