@@ -18,8 +18,11 @@ class SincronizacionSat extends Model
     {
         return [
             'fecha_sincronizacion' => 'datetime',
+            'fecha_inicio' => 'datetime',
+            'fecha_fin' => 'datetime',
             'facturas_ingreso_descargadas' => 'integer',
             'facturas_egreso_descargadas' => 'integer',
+            'package_ids' => 'array',
         ];
     }
 

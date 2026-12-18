@@ -45,10 +45,25 @@
         <!-- PASO 1: CLASIFICACIÓN DE COMPROBANTES -->
         @if($step === 1)
             <div class="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-                <div>
-                    <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 tracking-wider uppercase">Paso 1 de 3</span>
-                    <h2 class="text-2xl font-bold text-slate-900 dark:text-white mt-1">Clasificación y Validación de CFDI 4.0</h2>
-                    <p class="text-sm text-slate-500 dark:text-slate-400">Verifica los comprobantes fiscales descargados del SAT para el periodo de Octubre 2026.</p>
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                    <div>
+                        <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 tracking-wider uppercase">Paso 1 de 3</span>
+                        <h2 class="text-2xl font-bold text-slate-900 dark:text-white mt-1">Clasificación y Validación de CFDI 4.0</h2>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">Verifica los comprobantes fiscales vigentes para el periodo de <strong class="text-slate-700 dark:text-slate-200">{{ $periodoLabel }}</strong>.</p>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <select wire:model.live="mes" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                            @foreach(range(1, 12) as $m)
+                                <option value="{{ $m }}">{{ \App\Models\DeclaracionMensual::nombreMes($m) }}</option>
+                            @endforeach
+                        </select>
+                        <select wire:model.live="anio" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                            @foreach(range(now()->year - 2, now()->year) as $y)
+                                <option value="{{ $y }}">{{ $y }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
 
                 <!-- Resumen de Comprobantes Descargados -->
@@ -204,14 +219,21 @@
                     </div>
 
                     <div class="flex justify-between">
-                        <span class="text-slate-400">IVA Trasladado (16% sobre ingresos):</span>
+                        <span class="text-slate-400">IVA Trasladado (según CFDI 4.0 emitidos):</span>
                         <span class="font-bold">${{ number_format($ivaTrasladado, 2) }}</span>
                     </div>
 
                     <div class="flex justify-between">
-                        <span class="text-slate-400">(-) IVA Acreditable (16% sobre gastos y compras):</span>
+                        <span class="text-slate-400">(-) IVA Acreditable (según gastos deducibles):</span>
                         <span class="font-bold text-rose-400">-${{ number_format($ivaAcreditable, 2) }}</span>
                     </div>
+
+                    @if($retencionesIva > 0)
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">(-) IVA Retenido por Clientes:</span>
+                            <span class="font-bold text-rose-400">-${{ number_format($retencionesIva, 2) }}</span>
+                        </div>
+                    @endif
 
                     <div class="flex justify-between pt-2 border-t border-slate-800 font-sans">
                         <span class="font-bold text-white text-base">IVA a Pagar al SAT:</span>
@@ -269,7 +291,7 @@
                 <div class="max-w-md mx-auto space-y-2">
                     <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white">¡Declaración Presentada con Éxito!</h2>
                     <p class="text-sm text-slate-500 dark:text-slate-400">
-                        Tu declaración mensual de Octubre 2026 ha sido firmada digitalmente con tu e.Firma y aceptada de conformidad por el Servicio de Administración Tributaria.
+                        Tu declaración mensual de <strong>{{ $periodoLabel }}</strong> ha sido {{ $firmadaConFielReal ? 'firmada criptográficamente con tu e.Firma (FIEL) real' : 'registrada y generada' }} correctamente.
                     </p>
                 </div>
 

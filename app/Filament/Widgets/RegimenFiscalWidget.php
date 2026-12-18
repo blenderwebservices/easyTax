@@ -25,18 +25,24 @@ class RegimenFiscalWidget extends Widget
 
     public ?string $ultimaSincronizacion = null;
 
-    public int $totalEmitidas = 42;
+    public int $totalEmitidas = 0;
 
-    public int $totalRecibidas = 18;
+    public int $totalRecibidas = 0;
 
     public function mount(): void
     {
         $user = Auth::user() ?? User::where('email', 'juan.perez@easytax.mx')->first();
         if ($user) {
             $this->regimen = $user->regimen_fiscal ?? 'actividad_empresarial';
-            $this->totalEmitidas = ComprobanteFiscal::where('user_id', $user->id)->where('tipo', 'ingreso')->count() ?: 42;
-            $this->totalRecibidas = ComprobanteFiscal::where('user_id', $user->id)->where('tipo', 'egreso')->count() ?: 18;
-            $this->ultimaSincronizacion = $user->sat_last_synced_at?->diffForHumans() ?? 'hace 15 minutos';
+            $this->totalEmitidas = ComprobanteFiscal::where('user_id', $user->id)
+                ->where('estado_sat', 'vigente')
+                ->where('tipo', 'ingreso')
+                ->count();
+            $this->totalRecibidas = ComprobanteFiscal::where('user_id', $user->id)
+                ->where('estado_sat', 'vigente')
+                ->where('tipo', 'egreso')
+                ->count();
+            $this->ultimaSincronizacion = $user->sat_last_synced_at?->diffForHumans() ?? 'Sin sincronizar';
         }
     }
 
@@ -54,6 +60,7 @@ class RegimenFiscalWidget extends Widget
                 ->success()
                 ->send();
 
+            $this->dispatch('regimen-fiscal-actualizado');
             $this->dispatch('$refresh');
         }
     }
@@ -89,6 +96,7 @@ class RegimenFiscalWidget extends Widget
                 ->success()
                 ->send();
 
+            $this->dispatch('regimen-fiscal-actualizado');
             $this->dispatch('$refresh');
         }
     }

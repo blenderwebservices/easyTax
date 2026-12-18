@@ -5,6 +5,7 @@ use App\Models\DeclaracionMensual;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 // Landing page interactiva basada en docs/landing.html
 Route::get('/', function () {
@@ -36,9 +37,18 @@ Route::get('/cfdi/{id}/pdf', function ($id) {
     return view('sat.cfdi-pdf', compact('cfdi'));
 })->name('cfdi.pdf');
 
-// Descarga de archivo XML CFDI 4.0 simulado
+// Descarga de archivo XML CFDI 4.0 (real si fue descargado del SAT, o generado para registros demo)
 Route::get('/cfdi/{id}/xml', function ($id) {
     $cfdi = ComprobanteFiscal::with('user')->findOrFail($id);
+
+    if (! empty($cfdi->archivo_xml) && Storage::disk('local')->exists($cfdi->archivo_xml)) {
+        $xml = Storage::disk('local')->get($cfdi->archivo_xml);
+
+        return response($xml, 200, [
+            'Content-Type' => 'application/xml',
+            'Content-Disposition' => "attachment; filename=\"CFDI-{$cfdi->uuid}.xml\"",
+        ]);
+    }
 
     $xml = <<<XML
 <?xml version="1.0" encoding="UTF-8"?>

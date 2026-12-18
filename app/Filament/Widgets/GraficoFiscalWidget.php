@@ -2,7 +2,10 @@
 
 namespace App\Filament\Widgets;
 
+use App\Models\User;
+use App\Services\FiscalDashboardService;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Support\Facades\Auth;
 
 class GraficoFiscalWidget extends ChartWidget
 {
@@ -12,13 +15,22 @@ class GraficoFiscalWidget extends ChartWidget
 
     protected ?string $maxHeight = '280px';
 
+    /** @var array<string, string> */
+    protected $listeners = [
+        'regimen-fiscal-actualizado' => '$refresh',
+        'sat-sincronizado' => '$refresh',
+    ];
+
     protected function getData(): array
     {
+        $user = Auth::user() ?? User::where('email', 'juan.perez@easytax.mx')->first();
+        $history = app(FiscalDashboardService::class)->getHistoricalSeries($user, 6);
+
         return [
             'datasets' => [
                 [
                     'label' => 'Ingresos Cobrados ($)',
-                    'data' => [115000, 128000, 134000, 135000, 142000, 150000],
+                    'data' => $history['ingresos'],
                     'backgroundColor' => '#10b981',
                     'borderColor' => '#059669',
                     'borderWidth' => 1,
@@ -26,22 +38,22 @@ class GraficoFiscalWidget extends ChartWidget
                 ],
                 [
                     'label' => 'Deducciones Autorizadas ($)',
-                    'data' => [62000, 71000, 75000, 78000, 81000, 85000],
+                    'data' => $history['deducciones'],
                     'backgroundColor' => '#f43f5e',
                     'borderColor' => '#e11d48',
                     'borderWidth' => 1,
                     'borderRadius' => 6,
                 ],
                 [
-                    'label' => 'Impuesto Pagado SAT ($)',
-                    'data' => [21500, 24300, 26100, 25200, 26800, 29900],
+                    'label' => 'Impuesto Estimado SAT ($)',
+                    'data' => $history['impuestos'],
                     'backgroundColor' => '#3b82f6',
                     'borderColor' => '#2563eb',
                     'borderWidth' => 1,
                     'borderRadius' => 6,
                 ],
             ],
-            'labels' => ['Mayo 2026', 'Junio 2026', 'Julio 2026', 'Agosto 2026', 'Septiembre 2026', 'Octubre 2026'],
+            'labels' => $history['labels'],
         ];
     }
 
