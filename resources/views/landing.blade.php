@@ -1,10 +1,9 @@
 <!DOCTYPE html>
-<html lang="es" class="h-full">
+<html lang="es" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>easyTax - Asistente y Gestor de Declaraciones Fiscales SAT</title>
-    <!-- Tailwind CSS CDN for instant gorgeous styling -->
+    <title>easyTax — Gestión Fiscal SAT para Contribuyentes y Despachos Contables</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,16 +15,6 @@
                     fontFamily: {
                         sans: ['Outfit', 'sans-serif'],
                         mono: ['JetBrains Mono', 'monospace'],
-                    },
-                    colors: {
-                        brand: {
-                            50: '#ecfdf5',
-                            100: '#d1fae5',
-                            500: '#10b981',
-                            600: '#059669',
-                            700: '#047857',
-                            900: '#064e3b',
-                        }
                     }
                 }
             }
@@ -34,526 +23,373 @@
     <style>
         [x-cloak] { display: none !important; }
     </style>
-    <!-- Alpine.js for full reactivity matching docs/landing.html -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
-<body class="h-full bg-slate-50 text-slate-800 antialiased font-sans selection:bg-emerald-100 selection:text-emerald-900"
+<body class="bg-slate-950 text-slate-100 antialiased font-sans selection:bg-emerald-500/30 selection:text-emerald-200"
       x-data="{
-          activeTab: 'dashboard',
+          perfil: 'solitario',
           regimen: 'actividad_empresarial',
-          isSyncing: false,
-          syncComplete: true,
-          ingresosTotales: 150000,
-          deduccionesTotales: 85000,
-          retenciones: 5000,
-          step: 1,
-          folioGenerado: 'OP-83921048',
-
+          ingresos: 120000,
+          deducciones: 45000,
+          retenciones: 4000,
           calcular() {
-              let base = 0;
-              let isr = 0;
-              if (this.regimen === 'actividad_empresarial') {
-                  base = Math.max(0, this.ingresosTotales - this.deduccionesTotales);
-                  isr = Math.max(0, (base * 0.30) - this.retenciones);
-              } else {
-                  base = this.ingresosTotales;
-                  isr = Math.max(0, (base * 0.015) - this.retenciones);
-              }
-              let ivaT = this.ingresosTotales * 0.16;
-              let ivaA = this.deduccionesTotales * 0.16;
-              let iva = Math.max(0, ivaT - ivaA);
-              return {
-                  base: base,
-                  isr: isr,
-                  iva: iva,
-                  total: isr + iva
-              };
+              const base = this.regimen === 'resico' ? this.ingresos : Math.max(0, this.ingresos - this.deducciones);
+              const tasa = this.regimen === 'resico' ? 0.015 : 0.30;
+              const isr = Math.max(0, (base * tasa) - this.retenciones);
+              const iva = Math.max(0, (this.ingresos * 0.16) - (this.deducciones * 0.16));
+              return { base, isr, iva, total: isr + iva };
           },
-
-          formatMoney(val) {
+          money(val) {
               return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(val);
-          },
-
-          syncSAT() {
-              this.isSyncing = true;
-              this.syncComplete = false;
-              setTimeout(() => {
-                  this.isSyncing = false;
-                  this.syncComplete = true;
-                  this.ingresosTotales = 158400;
-                  this.deduccionesTotales = 92300;
-              }, 1800);
           }
       }">
 
-    <div class="flex min-h-screen">
-
-        <!-- Sidebar -->
-        <aside class="w-64 bg-slate-900 min-h-screen text-slate-300 flex-col hidden md:flex shrink-0">
-            <!-- Logo y Marca -->
-            <div class="p-6 flex items-center justify-between border-b border-slate-800">
-                <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 bg-emerald-500 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-500/20">
-                        <svg class="text-white w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                        </svg>
-                    </div>
-                    <div>
-                        <span class="text-xl font-bold text-white tracking-tight block leading-none">easyTax</span>
-                        <span class="text-[10px] text-emerald-400 font-medium">DeclaraFácil SAT</span>
-                    </div>
+    <!-- Navbar -->
+    <header class="sticky top-0 z-50 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-xl">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 py-4 flex items-center justify-between gap-4">
+            <a href="{{ url('/') }}" class="flex items-center gap-3 group">
+                <div class="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center shadow-lg shadow-emerald-500/25 group-hover:scale-105 transition-transform">
+                    <svg class="w-6 h-6 text-slate-950" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
                 </div>
-            </div>
+                <div>
+                    <span class="text-xl font-extrabold tracking-tight text-white block leading-none">easyTax</span>
+                    <span class="text-[11px] font-medium text-emerald-400">Plataforma Fiscal SAT</span>
+                </div>
+            </a>
 
-            <!-- Menú de Navegación -->
-            <div class="p-4 flex flex-col gap-1.5 flex-grow">
-                <button 
-                    @click="activeTab = 'dashboard'"
-                    :class="activeTab === 'dashboard' ? 'bg-emerald-500/10 text-emerald-400 font-semibold' : 'text-slate-400 hover:bg-slate-800/60 hover:text-white'"
-                    class="flex items-center gap-3 px-4 py-3 rounded-xl transition-colors text-sm text-left"
-                >
-                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
-                    </svg>
-                    Resumen Fiscal
-                </button>
+            <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
+                <a href="#perfiles" class="hover:text-emerald-400 transition-colors">¿Para quién es?</a>
+                <a href="#funcionalidades" class="hover:text-emerald-400 transition-colors">Funcionalidades</a>
+                <a href="#simulador" class="hover:text-emerald-400 transition-colors">Simulador Fiscal</a>
+            </nav>
 
-                <button 
-                    @click="activeTab = 'declarar'"
-                    :class="activeTab === 'declarar' ? 'bg-emerald-500/10 text-emerald-400 font-semibold' : 'text-slate-400 hover:bg-slate-800/60 hover:text-white'"
-                    class="flex items-center gap-3 px-4 py-3 rounded-xl transition-colors text-sm text-left"
-                >
-                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                    </svg>
-                    Nueva Declaración
-                </button>
-
-                <a 
-                    href="{{ route('demo.login') }}"
-                    class="flex items-center justify-between px-4 py-3 rounded-xl bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 transition-colors text-sm font-semibold border border-emerald-500/30 mt-4"
-                >
-                    <span class="flex items-center gap-2">
-                        <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+            <div class="flex items-center gap-3">
+                @auth
+                    <a href="{{ url('/admin') }}"
+                       class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition-all">
+                        <span>Ir al Panel Fiscal</span>
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
                         </svg>
-                        Abrir Panel Filament
+                    </a>
+                @else
+                    <a href="{{ route('filament.admin.auth.login') }}"
+                       class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition-all">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                        </svg>
+                        <span>Acceso al Panel (Solo Registrados)</span>
+                    </a>
+                @endauth
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero -->
+    <section class="relative overflow-hidden pt-16 pb-20 lg:pt-24 lg:pb-28">
+        <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-500/15 via-slate-950 to-slate-950 pointer-events-none"></div>
+
+        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mx-auto text-center space-y-6">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold tracking-wide">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    Conexión directa SAT · CFDI 4.0 · e.Firma y CSD reales
+                </div>
+
+                <h1 class="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-[1.08]">
+                    Tus declaraciones SAT bajo control,
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300">
+                        solo o para todo tu despacho
                     </span>
-                    <span class="text-[10px] bg-emerald-500 text-slate-900 font-extrabold px-1.5 py-0.5 rounded">PRO</span>
-                </a>
+                </h1>
 
-                <div class="mt-6 px-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Módulos del Sistema</div>
+                <p class="text-lg text-slate-300 leading-relaxed max-w-2xl mx-auto">
+                    Descarga tus CFDIs emitidos y recibidos directamente del SAT con tu e.Firma, calcula ISR e IVA al instante y emite declaraciones mensuales y Facturas Globales sin hojas de cálculo interminables.
+                </p>
 
-                <a href="/admin/comprobante-fiscals" class="flex items-center gap-3 px-4 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition-colors text-xs">
-                    <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    Facturas (CFDI 4.0)
-                </a>
-
-                <a href="/admin/declaracion-mensuals" class="flex items-center gap-3 px-4 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition-colors text-xs">
-                    <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-                    </svg>
-                    Historial de Acuses
-                </a>
-
-                <a href="/admin/perfil-fiscal" class="flex items-center gap-3 px-4 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition-colors text-xs">
-                    <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                    </svg>
-                    Perfil y e.Firma
-                </a>
-            </div>
-
-            <!-- Contribuyente Logueado -->
-            <div class="p-5 border-t border-slate-800 bg-slate-950/40">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-xl flex items-center justify-center font-bold">
-                        JP
-                    </div>
-                    <div>
-                        <p class="text-sm font-bold text-white">Juan Pérez</p>
-                        <p class="text-xs text-slate-400 font-mono">PEAJ890521XXX</p>
-                    </div>
-                </div>
-            </div>
-        </aside>
-
-        <!-- Main Content -->
-        <main class="flex-grow flex flex-col min-w-0 pb-16 md:pb-8">
-
-            <!-- Mobile Top Header -->
-            <header class="md:hidden bg-slate-900 text-white p-4 flex items-center justify-between border-b border-slate-800 sticky top-0 z-40">
-                <div class="flex items-center gap-2">
-                    <div class="w-7 h-7 bg-emerald-500 rounded-lg flex items-center justify-center">
-                        <svg class="text-white w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4" />
-                        </svg>
-                    </div>
-                    <span class="font-bold text-lg">easyTax</span>
-                </div>
-                <a href="{{ route('demo.login') }}" class="text-xs bg-emerald-500 text-slate-900 font-bold px-3 py-1.5 rounded-lg">
-                    Panel Filament
-                </a>
-            </header>
-
-            <!-- TAB 1: RESUMEN FISCAL (DASHBOARD) -->
-            <div x-show="activeTab === 'dashboard'" x-cloak class="p-6 md:p-10 max-w-6xl w-full mx-auto space-y-8">
-                <!-- Header y Sync -->
-                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                    <div>
-                        <div class="flex items-center gap-2 mb-1">
-                            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                Ejercicio Fiscal 2026
-                            </span>
-                        </div>
-                        <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">Resumen Fiscal de Octubre</h1>
-                        <p class="text-sm text-slate-500 mt-1">Monitorea tus ingresos, egresos e impuestos federales en tiempo real.</p>
-                    </div>
-
-                    <div class="flex items-center gap-3">
-                        <button 
-                            @click="syncSAT()" 
-                            :disabled="isSyncing"
-                            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold shadow-sm transition-all cursor-pointer disabled:opacity-60"
-                        >
-                            <svg :class="isSyncing ? 'animate-spin text-emerald-500' : 'text-slate-500'" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                            </svg>
-                            <span x-text="isSyncing ? 'Conectando con el SAT...' : 'Sincronizar CFDI'"></span>
-                        </button>
-
-                        <a 
-                            href="{{ route('demo.login') }}" 
-                            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow-md transition-all"
-                        >
-                            Ir a Filament
-                            <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
+                    @auth
+                        <a href="{{ url('/admin') }}"
+                           class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-base shadow-xl shadow-emerald-500/25 transition-all flex items-center justify-center gap-2">
+                            Entrar a mi Panel Fiscal
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
                             </svg>
                         </a>
-                    </div>
-                </div>
-
-                <!-- Sync Alert Banner -->
-                <div x-show="syncComplete" class="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-3 text-emerald-800 text-sm shadow-sm">
-                    <div class="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 shrink-0">
-                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                        </svg>
-                    </div>
-                    <div>
-                        <p class="font-bold">Sincronización SAT exitosa</p>
-                        <p class="text-xs text-emerald-700">Se descargaron 42 facturas emitidas y 18 facturas recibidas validadas ante el portal del SAT.</p>
-                    </div>
-                </div>
-
-                <!-- Tarjetas de Métricas -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <!-- Ingresos -->
-                    <div class="bg-white p-7 rounded-3xl shadow-sm border border-slate-100 relative overflow-hidden">
-                        <div class="w-12 h-12 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mb-4">
-                            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    @else
+                        <a href="{{ route('filament.admin.auth.login') }}"
+                           class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-base shadow-xl shadow-emerald-500/25 transition-all flex items-center justify-center gap-2">
+                            Iniciar Sesión en el Panel
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
                             </svg>
-                        </div>
-                        <p class="text-xs text-slate-500 font-bold uppercase tracking-wider mb-1">Ingresos Cobrados (Base ISR)</p>
-                        <h3 class="text-3xl font-extrabold text-slate-900" x-text="formatMoney(ingresosTotales)"></h3>
-                        <p class="text-xs text-slate-400 mt-2">42 comprobantes tipo ingreso emitidos</p>
-                    </div>
+                        </a>
+                    @endauth
 
-                    <!-- Deducciones -->
-                    <div class="bg-white p-7 rounded-3xl shadow-sm border border-slate-100 relative overflow-hidden">
-                        <div class="w-12 h-12 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center mb-4">
-                            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" />
-                            </svg>
-                        </div>
-                        <p class="text-xs text-slate-500 font-bold uppercase tracking-wider mb-1">Deducciones Autorizadas</p>
-                        <h3 class="text-3xl font-extrabold text-slate-900" x-text="formatMoney(deduccionesTotales)"></h3>
-                        <p class="text-xs text-slate-400 mt-2">18 comprobantes deducibles procesados</p>
-                    </div>
-
-                    <!-- Impuestos Estimados -->
-                    <div class="bg-slate-900 p-7 rounded-3xl shadow-xl relative overflow-hidden text-white border border-slate-800">
-                        <div class="absolute -right-6 -bottom-6 opacity-10">
-                            <svg class="w-40 h-40 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                            </svg>
-                        </div>
-                        <p class="text-xs text-slate-400 font-bold uppercase tracking-wider mb-1">Impuestos Estimados (Mes)</p>
-                        <h3 class="text-3xl font-extrabold text-white mb-2" x-text="formatMoney(calcular().total)"></h3>
-                        <p class="text-xs text-emerald-400 font-semibold">
-                            ISR: <span x-text="formatMoney(calcular().isr)"></span> | IVA: <span x-text="formatMoney(calcular().iva)"></span>
-                        </p>
-                        <div class="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center text-[11px] text-slate-400">
-                            <span>Retención aplicada:</span>
-                            <span class="text-rose-400 font-bold" x-text="'-' + formatMoney(retenciones)"></span>
-                        </div>
-                    </div>
+                    <a href="#perfiles"
+                       class="w-full sm:w-auto px-7 py-3.5 rounded-xl border border-slate-700 hover:border-emerald-500/60 bg-slate-900/70 text-slate-200 font-semibold text-base transition-all text-center">
+                        Explorar Beneficios
+                    </a>
                 </div>
+            </div>
+        </div>
+    </section>
 
-                <!-- Configuración de Régimen Fiscal -->
-                <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-8 space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div>
-                            <h3 class="text-lg font-bold text-slate-900">Motor de Cálculo: Régimen Fiscal Activo</h3>
-                            <p class="text-xs text-slate-500">El cálculo de tus impuestos varía drásticamente según el régimen en el que estés inscrito en el RFC.</p>
-                        </div>
-                        <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 self-start">Interactúa haciendo clic</span>
-                    </div>
+    <!-- Perfiles: Cliente Solitario vs Contadores y Despachos -->
+    <section id="perfiles" class="py-16 lg:py-24 border-t border-slate-900 bg-slate-900/40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+            <div class="text-center max-w-2xl mx-auto space-y-3">
+                <span class="text-xs font-bold uppercase tracking-widest text-emerald-400">Diseñado para dos mundos</span>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">Beneficios claros según tu operación</h2>
+                <p class="text-slate-400 text-sm sm:text-base">
+                    Alterna entre la vista de contribuyente independiente o la de contador y despacho contable.
+                </p>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                        <!-- Actividad Empresarial -->
-                        <div 
-                            @click="regimen = 'actividad_empresarial'"
-                            :class="regimen === 'actividad_empresarial' ? 'border-emerald-500 bg-emerald-50/60 ring-2 ring-emerald-500/20' : 'border-slate-200 hover:border-emerald-300'"
-                            class="cursor-pointer border-2 rounded-2xl p-5 transition-all"
-                        >
-                            <div class="flex justify-between items-start mb-2">
-                                <h4 class="font-bold text-slate-900 text-base">Actividad Empresarial y Profesional</h4>
-                                <template x-if="regimen === 'actividad_empresarial'">
-                                    <span class="text-emerald-500">
-                                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg>
-                                    </span>
-                                </template>
-                            </div>
-                            <p class="text-xs text-slate-600 leading-relaxed">
-                                Calcula el ISR sobre la <strong>utilidad real</strong> (Ingresos acumulables - Deducciones autorizadas). Permite deducir gastos operativos al 100%.
-                            </p>
-                            <div class="mt-4 pt-3 border-t border-slate-200/60 flex items-center justify-between text-xs text-slate-500 font-mono">
-                                <span>Base ISR: <strong x-text="formatMoney(calcular().base)"></strong></span>
-                                <span class="text-emerald-600 font-bold">Tasa ~30%</span>
-                            </div>
-                        </div>
-
-                        <!-- RESICO -->
-                        <div 
-                            @click="regimen = 'resico'"
-                            :class="regimen === 'resico' ? 'border-emerald-500 bg-emerald-50/60 ring-2 ring-emerald-500/20' : 'border-slate-200 hover:border-emerald-300'"
-                            class="cursor-pointer border-2 rounded-2xl p-5 transition-all"
-                        >
-                            <div class="flex justify-between items-start mb-2">
-                                <h4 class="font-bold text-slate-900 text-base">Régimen Simplificado de Confianza (RESICO)</h4>
-                                <template x-if="regimen === 'resico'">
-                                    <span class="text-emerald-500">
-                                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg>
-                                    </span>
-                                </template>
-                            </div>
-                            <p class="text-xs text-slate-600 leading-relaxed">
-                                Calcula el ISR directamente sobre <strong>ingresos brutos</strong> con tasa preferencial del 1.0% al 2.5%. <strong>NO</strong> considera deducciones para ISR.
-                            </p>
-                            <div class="mt-4 pt-3 border-t border-slate-200/60 flex items-center justify-between text-xs text-slate-500 font-mono">
-                                <span>Base ISR: <strong x-text="formatMoney(ingresosTotales)"></strong></span>
-                                <span class="text-emerald-600 font-bold">Tasa 1.50%</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Botón hacia el Asistente -->
-                <div class="text-center pt-4">
-                    <button 
-                        @click="activeTab = 'declarar'; step = 1;"
-                        class="inline-flex items-center gap-3 px-8 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-base shadow-xl shadow-emerald-600/30 transition-all hover:scale-[1.02] cursor-pointer"
-                    >
-                        Iniciar Declaración Mensual con el Asistente
-                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                        </svg>
+                <!-- Selector interactivo de audiencia -->
+                <div class="inline-flex p-1.5 rounded-2xl bg-slate-950 border border-slate-800 mt-4">
+                    <button type="button"
+                            @click="perfil = 'solitario'"
+                            :class="perfil === 'solitario' ? 'bg-emerald-500 text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'"
+                            class="px-5 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer">
+                        Contribuyente Solitario
+                    </button>
+                    <button type="button"
+                            @click="perfil = 'despacho'"
+                            :class="perfil === 'despacho' ? 'bg-emerald-500 text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'"
+                            class="px-5 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer">
+                        Contadores y Despachos
                     </button>
                 </div>
             </div>
 
-            <!-- TAB 2: WIZARD DE DECLARACIÓN -->
-            <div x-show="activeTab === 'declarar'" x-cloak class="p-6 md:p-10 max-w-4xl w-full mx-auto space-y-8">
-                <div>
-                    <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">Asistente de Declaración Mensual</h1>
-                    <p class="text-sm text-slate-500 mt-1">Revisa los datos consolidados y envía tu declaración al SAT en un clic.</p>
-                </div>
-
-                <!-- Steps Tracker -->
-                <div class="flex items-center max-w-md mx-auto">
-                    <div :class="step >= 1 ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-500'" class="w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm">1</div>
-                    <div :class="step >= 2 ? 'bg-emerald-500' : 'bg-slate-200'" class="flex-grow h-1 mx-2 rounded"></div>
-                    <div :class="step >= 2 ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-500'" class="w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm">2</div>
-                    <div :class="step >= 3 ? 'bg-emerald-500' : 'bg-slate-200'" class="flex-grow h-1 mx-2 rounded"></div>
-                    <div :class="step >= 3 ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-500'" class="w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm">3</div>
-                </div>
-
-                <!-- PASO 1 -->
-                <div x-show="step === 1" class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 space-y-6">
-                    <h3 class="text-xl font-bold text-slate-900">Paso 1: Clasificación de Comprobantes</h3>
-
-                    <div class="space-y-4">
-                        <div class="flex justify-between items-center p-5 bg-slate-50 rounded-2xl border border-slate-100">
-                            <div>
-                                <h4 class="font-bold text-slate-800">CFDI de Ingresos (Facturas Emitidas)</h4>
-                                <p class="text-xs text-slate-500">42 facturas identificadas como "Pago en una sola exhibición" (PUE).</p>
-                            </div>
-                            <span class="font-extrabold text-lg text-slate-900" x-text="formatMoney(ingresosTotales)"></span>
+            <!-- Comparativa en 2 columnas (resaltando la seleccionada) -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Card 1: Cliente Solitario -->
+                <div :class="perfil === 'solitario' ? 'border-emerald-500/70 ring-2 ring-emerald-500/20 bg-slate-900' : 'border-slate-800 bg-slate-900/60 opacity-85'"
+                     class="rounded-3xl border p-8 transition-all duration-300 flex flex-col justify-between space-y-6">
+                    <div class="space-y-5">
+                        <div class="flex items-center justify-between gap-4">
+                            <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                Cliente Solitario · Persona Física
+                            </span>
+                            <span class="text-xs text-slate-400 font-mono">RESICO · Act. Empresarial · Arrendamiento</span>
                         </div>
 
-                        <div class="flex justify-between items-center p-5 bg-slate-50 rounded-2xl border border-slate-100">
-                            <div>
-                                <h4 class="font-bold text-slate-800">CFDI de Egresos (Deducciones Autorizadas)</h4>
-                                <p class="text-xs text-slate-500">18 facturas catalogadas como "Gastos en General" y "Adquisición de mercancías".</p>
-                            </div>
-                            <span class="font-extrabold text-lg text-slate-900" x-text="formatMoney(deduccionesTotales)"></span>
-                        </div>
-
-                        <div class="flex justify-between items-center p-5 bg-slate-50 rounded-2xl border border-slate-100">
-                            <div>
-                                <h4 class="font-bold text-slate-800">ISR e IVA Retenido</h4>
-                                <p class="text-xs text-slate-500">Impuestos retenidos por clientes institucionales o plataformas.</p>
-                            </div>
-                            <span class="font-extrabold text-lg text-rose-600" x-text="'-' + formatMoney(retenciones)"></span>
-                        </div>
-                    </div>
-
-                    <div class="flex justify-between items-center pt-4">
-                        <button @click="activeTab = 'dashboard'" class="text-sm font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">
-                            ← Volver al Resumen
-                        </button>
-                        <button @click="step = 2" class="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-6 py-3 rounded-xl font-bold text-sm transition-all cursor-pointer">
-                            Confirmar y Calcular
-                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- PASO 2 -->
-                <div x-show="step === 2" class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 space-y-6">
-                    <div class="flex justify-between items-start">
                         <div>
-                            <h3 class="text-xl font-bold text-slate-900">Paso 2: Borrador de Declaración</h3>
-                            <p class="text-xs text-slate-500 mt-0.5">
-                                Cálculo basado en el régimen: <strong class="text-slate-900" x-text="regimen === 'resico' ? 'RESICO (1.5%)' : 'Actividad Empresarial (30%)'"></strong>
+                            <h3 class="text-2xl font-extrabold text-white">Declara sin depender de terceros</h3>
+                            <p class="text-sm text-slate-400 mt-2">
+                                Ideal para freelancers, profesionistas, consultores y pequeños negocios que quieren claridad total sobre cuánto pagan al SAT cada mes.
                             </p>
                         </div>
-                        <span class="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1">
-                            Vista Previa
-                        </span>
+
+                        <ul class="space-y-3.5 text-sm text-slate-200">
+                            <li class="flex items-start gap-3">
+                                <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">✓</span>
+                                <span><strong>Carga única de e.Firma y CSD:</strong> valida vigencia, RFC y par de llaves automáticamente con almacenamiento cifrado por usuario.</span>
+                            </li>
+                            <li class="flex items-start gap-3">
+                                <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">✓</span>
+                                <span><strong>Sincronización directa con el SAT:</strong> descarga tus facturas emitidas (ingresos) y recibidas (gastos) por mes o rango personalizado.</span>
+                            </li>
+                            <li class="flex items-start gap-3">
+                                <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">✓</span>
+                                <span><strong>Asistente guiado en 3 pasos:</strong> revisa tus comprobantes, valida el cálculo de ISR/IVA y genera tu declaración y acuse en minutos.</span>
+                            </li>
+                            <li class="flex items-start gap-3">
+                                <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">✓</span>
+                                <span><strong>Factura Global CFDI 4.0:</strong> emite ventas al público en general con tu CSD activo y descarga PDF y XML al instante.</span>
+                            </li>
+                        </ul>
                     </div>
 
-                    <!-- Desglose Monospace -->
-                    <div class="bg-slate-50 rounded-2xl p-6 border border-slate-200 font-mono text-sm space-y-3">
-                        <div class="flex justify-between">
-                            <span class="text-slate-600">Base Gravable (ISR):</span>
-                            <span class="font-bold text-slate-900" x-text="formatMoney(calcular().base)"></span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-slate-600">Impuesto Sobre la Renta (ISR) Determinado:</span>
-                            <span class="font-bold text-slate-900" x-text="formatMoney(calcular().isr + retenciones)"></span>
-                        </div>
-                        <div class="flex justify-between pb-3 border-b border-slate-200">
-                            <span class="text-slate-600">(-) ISR Retenido:</span>
-                            <span class="font-bold text-rose-600" x-text="'-' + formatMoney(retenciones)"></span>
-                        </div>
-                        <div class="flex justify-between pt-1">
-                            <span class="text-slate-900 font-bold font-sans">ISR a Pagar:</span>
-                            <span class="font-extrabold text-emerald-600 text-base" x-text="formatMoney(calcular().isr)"></span>
-                        </div>
-
-                        <div class="flex justify-between pt-4 mt-2 border-t border-slate-200">
-                            <span class="text-slate-600">IVA Trasladado (Cobrado 16%):</span>
-                            <span class="font-bold text-slate-900" x-text="formatMoney(ingresosTotales * 0.16)"></span>
-                        </div>
-                        <div class="flex justify-between pb-3 border-b border-slate-200">
-                            <span class="text-slate-600">(-) IVA Acreditable (Gastos 16%):</span>
-                            <span class="font-bold text-rose-600" x-text="'-' + formatMoney(deduccionesTotales * 0.16)"></span>
-                        </div>
-                        <div class="flex justify-between pt-1">
-                            <span class="text-slate-900 font-bold font-sans">IVA a Pagar:</span>
-                            <span class="font-extrabold text-emerald-600 text-base" x-text="formatMoney(calcular().iva)"></span>
-                        </div>
-                    </div>
-
-                    <!-- Total a Pagar -->
-                    <div class="bg-slate-900 text-white p-7 rounded-2xl flex items-center justify-between">
-                        <div>
-                            <p class="text-xs text-slate-400 font-bold uppercase tracking-wider">Total de Contribuciones a Pagar</p>
-                            <h2 class="text-4xl font-extrabold mt-1" x-text="formatMoney(calcular().total)"></h2>
-                        </div>
-                        <div class="w-12 h-12 bg-white/10 rounded-xl flex items-center justify-center">
-                            <svg class="w-7 h-7 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                            </svg>
-                        </div>
-                    </div>
-
-                    <div class="flex justify-between items-center pt-2">
-                        <button @click="step = 1" class="px-5 py-2.5 font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer text-sm">
-                            ← Atrás
-                        </button>
-                        <button @click="step = 3" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-7 py-3 rounded-xl font-bold text-sm transition-all shadow-lg shadow-emerald-600/30 cursor-pointer">
-                            Firmar y Enviar al SAT
-                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4" /></svg>
-                        </button>
+                    <div class="pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+                        <span>Sin configuraciones complejas</span>
+                        <span class="text-emerald-400 font-semibold">Listo en 5 minutos</span>
                     </div>
                 </div>
 
-                <!-- PASO 3 -->
-                <div x-show="step === 3" class="bg-white p-10 rounded-3xl shadow-sm border border-slate-100 text-center space-y-6">
-                    <div class="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mx-auto text-emerald-600">
-                        <svg class="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                        </svg>
+                <!-- Card 2: Contadores y Despachos -->
+                <div :class="perfil === 'despacho' ? 'border-emerald-500/70 ring-2 ring-emerald-500/20 bg-slate-900' : 'border-slate-800 bg-slate-900/60 opacity-85'"
+                     class="rounded-3xl border p-8 transition-all duration-300 flex flex-col justify-between space-y-6">
+                    <div class="space-y-5">
+                        <div class="flex items-center justify-between gap-4">
+                            <span class="px-3 py-1 rounded-full text-xs font-bold bg-blue-500/15 text-blue-300 border border-blue-500/30">
+                                Contadores y Despachos Contables
+                            </span>
+                            <span class="text-xs text-slate-400 font-mono">Multi-RFC · Bóveda por Cliente</span>
+                        </div>
+
+                        <div>
+                            <h3 class="text-2xl font-extrabold text-white">Multiplica la productividad de tu despacho</h3>
+                            <p class="text-sm text-slate-400 mt-2">
+                                Pensado para contadores independientes y firmas que gestionan declaraciones mensuales, descargas masivas y cierres de múltiples clientes.
+                            </p>
+                        </div>
+
+                        <ul class="space-y-3.5 text-sm text-slate-200">
+                            <li class="flex items-start gap-3">
+                                <span class="w-5 h-5 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0 mt-0.5">✓</span>
+                                <span><strong>Credenciales aisladas por cliente:</strong> cada cuenta almacena su propia FIEL, CSD y bóveda privada de XMLs sin mezclar información.</span>
+                            </li>
+                            <li class="flex items-start gap-3">
+                                <span class="w-5 h-5 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0 mt-0.5">✓</span>
+                                <span><strong>Descarga masiva selectiva:</strong> elige descargar solo Emitidos, solo Recibidos o Ambos, en XML completo o Metadatos rápidos.</span>
+                            </li>
+                            <li class="flex items-start gap-3">
+                                <span class="w-5 h-5 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0 mt-0.5">✓</span>
+                                <span><strong>Resumen Fiscal y control de deducibilidad:</strong> filtra automáticamente CFDIs cancelados, clasifica gastos deducibles y visualiza históricos de 6 meses.</span>
+                            </li>
+                            <li class="flex items-start gap-3">
+                                <span class="w-5 h-5 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0 mt-0.5">✓</span>
+                                <span><strong>Auditoría y acuses listos para el cliente:</strong> genera representaciones impresas PDF de CFDI 4.0 y acuses oficiales con línea de captura.</span>
+                            </li>
+                        </ul>
                     </div>
 
-                    <div>
-                        <h2 class="text-3xl font-extrabold text-slate-900">¡Declaración Presentada con Éxito!</h2>
-                        <p class="text-sm text-slate-500 max-w-md mx-auto mt-2">
-                            Tu declaración mensual ha sido firmada con tu e.firma y recibida por el SAT. Se ha generado tu línea de captura para el pago bancario.
-                        </p>
-                    </div>
-
-                    <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200 inline-block text-left w-full max-w-md space-y-3 font-mono text-sm">
-                        <div class="flex justify-between pb-2 border-b border-slate-200">
-                            <span class="text-xs text-slate-500 font-sans">Folio Recepción SAT:</span>
-                            <span class="font-bold text-slate-900" x-text="folioGenerado"></span>
-                        </div>
-                        <div class="flex justify-between pb-2 border-b border-slate-200">
-                            <span class="text-xs text-slate-500 font-sans">Línea de Captura:</span>
-                            <span class="font-bold text-emerald-600">0226 8923 1184 7291 9302</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-xs text-slate-500 font-sans">Total a Pagar:</span>
-                            <span class="font-bold text-lg text-emerald-600" x-text="formatMoney(calcular().total)"></span>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-                        <a href="/acuse-sat/1" target="_blank" class="inline-flex items-center gap-2 bg-white border-2 border-slate-200 text-slate-700 px-6 py-3 rounded-xl font-bold text-sm hover:bg-slate-50 transition-colors shadow-sm">
-                            <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-                            Descargar Acuse Oficial SAT (PDF)
-                        </a>
-                        <button @click="step = 1; activeTab = 'dashboard';" class="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-6 py-3 rounded-xl font-bold text-sm transition-all cursor-pointer">
-                            Volver al Resumen
-                        </button>
+                    <div class="pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+                        <span>Ahorra horas de captura manual</span>
+                        <span class="text-blue-400 font-semibold">Cierres mensuales ágiles</span>
                     </div>
                 </div>
             </div>
+        </div>
+    </section>
 
-            <!-- Mobile Bottom Bar -->
-            <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 flex justify-around p-3 z-50">
-                <button @click="activeTab = 'dashboard'" :class="activeTab === 'dashboard' ? 'text-emerald-600 font-bold' : 'text-slate-400'" class="flex flex-col items-center">
-                    <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" /></svg>
-                    <span class="text-[10px] mt-1">Resumen</span>
-                </button>
-                <button @click="activeTab = 'declarar'" :class="activeTab === 'declarar' ? 'text-emerald-600 font-bold' : 'text-slate-400'" class="flex flex-col items-center">
-                    <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
-                    <span class="text-[10px] mt-1">Declarar</span>
-                </button>
-                <a href="{{ route('demo.login') }}" class="flex flex-col items-center text-emerald-600">
-                    <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" /></svg>
-                    <span class="text-[10px] mt-1">Panel</span>
-                </a>
-            </nav>
-        </main>
-    </div>
+    <!-- Funcionalidades Core -->
+    <section id="funcionalidades" class="py-16 lg:py-24">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+            <div class="text-center max-w-2xl mx-auto space-y-3">
+                <span class="text-xs font-bold uppercase tracking-widest text-emerald-400">Capacidades Reales</span>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">Todo el ciclo fiscal SAT en un solo lugar</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+                    <div class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-lg">01</div>
+                    <h3 class="text-lg font-bold text-white">Validación Real de FIEL y CSD</h3>
+                    <p class="text-sm text-slate-400">Verifica vigencia, correspondencia .cer/.key, tipo de certificado y coincidencia de RFC antes de guardar.</p>
+                </div>
+
+                <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+                    <div class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-lg">02</div>
+                    <h3 class="text-lg font-bold text-white">WebService Oficial del SAT</h3>
+                    <p class="text-sm text-slate-400">Solicitudes firmadas con e.Firma, verificación de paquetes listos e importación automática de XMLs y metadatos.</p>
+                </div>
+
+                <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+                    <div class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-lg">03</div>
+                    <h3 class="text-lg font-bold text-white">Resumen Fiscal en Tiempo Real</h3>
+                    <p class="text-sm text-slate-400">Tablero dinámico ajustado a tus CFDIs vigentes, retenciones de ISR/IVA, IVA acreditable y comparativa de 6 meses.</p>
+                </div>
+
+                <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+                    <div class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-lg">04</div>
+                    <h3 class="text-lg font-bold text-white">Asistente de Declaración</h3>
+                    <p class="text-sm text-slate-400">Selector de periodo y régimen (RESICO o Actividad Empresarial), cálculo transparente y firma digital de la declaración.</p>
+                </div>
+
+                <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+                    <div class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-lg">05</div>
+                    <h3 class="text-lg font-bold text-white">Factura Global Mensual</h3>
+                    <p class="text-sm text-slate-400">Genera el CFDI 4.0 de público en general (XAXX010101000) con tu número de serie CSD en segundos.</p>
+                </div>
+
+                <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+                    <div class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-lg">06</div>
+                    <h3 class="text-lg font-bold text-white">Bóveda Privada XML y PDF</h3>
+                    <p class="text-sm text-slate-400">Almacenamiento aislado por usuario para descargar el XML original del SAT o su representación impresa PDF.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Simulador Interactivo / Resumen Fiscal -->
+    <section id="simulador" class="py-16 lg:py-24 border-t border-slate-900 bg-slate-900/40">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="rounded-3xl bg-slate-900 border border-slate-800 p-6 sm:p-10 shadow-2xl space-y-8">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-6">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-widest text-emerald-400">Vista Previa Interactiva</span>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold text-white mt-1">Resumen Fiscal Estimado</h2>
+                        <p class="text-sm text-slate-400">Simula cómo easyTax calcula tus impuestos según tu régimen fiscal.</p>
+                    </div>
+
+                    <div class="inline-flex p-1 rounded-xl bg-slate-950 border border-slate-800">
+                        <button type="button"
+                                @click="regimen = 'actividad_empresarial'"
+                                :class="regimen === 'actividad_empresarial' ? 'bg-emerald-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'"
+                                class="px-4 py-2 rounded-lg text-xs transition-all cursor-pointer">
+                            Act. Empresarial (30%)
+                        </button>
+                        <button type="button"
+                                @click="regimen = 'resico'"
+                                :class="regimen === 'resico' ? 'bg-emerald-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'"
+                                class="px-4 py-2 rounded-lg text-xs transition-all cursor-pointer">
+                            RESICO (1.5%)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1.5">Ingresos del Mes ($ MXN)</label>
+                        <input type="number" x-model.number="ingresos" min="0" step="1000"
+                               class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white font-mono text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1.5">Gastos Deducibles ($ MXN)</label>
+                        <input type="number" x-model.number="deducciones" min="0" step="1000"
+                               class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white font-mono text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1.5">Retenciones ISR ($ MXN)</label>
+                        <input type="number" x-model.number="retenciones" min="0" step="500"
+                               class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white font-mono text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                    <div class="p-5 rounded-2xl bg-slate-950 border border-slate-800">
+                        <span class="text-xs text-slate-400 block">ISR Estimado</span>
+                        <span class="text-2xl font-extrabold text-white font-mono mt-1 block" x-text="money(calcular().isr)"></span>
+                    </div>
+                    <div class="p-5 rounded-2xl bg-slate-950 border border-slate-800">
+                        <span class="text-xs text-slate-400 block">IVA a Pagar</span>
+                        <span class="text-2xl font-extrabold text-white font-mono mt-1 block" x-text="money(calcular().iva)"></span>
+                    </div>
+                    <div class="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/40">
+                        <span class="text-xs text-emerald-300 font-semibold block">Total Contribuciones SAT</span>
+                        <span class="text-2xl font-extrabold text-emerald-400 font-mono mt-1 block" x-text="money(calcular().total)"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer CTA -->
+    <footer class="border-t border-slate-800/80 py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div class="text-center sm:text-left">
+                <span class="text-lg font-extrabold text-white">easyTax</span>
+                <p class="text-xs text-slate-400 mt-1">Gestión fiscal inteligente para contribuyentes y despachos contables en México.</p>
+            </div>
+
+            <div class="flex items-center gap-4">
+                @auth
+                    <a href="{{ url('/admin') }}"
+                       class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition-all">
+                        Ir al Panel Fiscal
+                    </a>
+                @else
+                    <a href="{{ route('filament.admin.auth.login') }}"
+                       class="px-5 py-2.5 rounded-xl border border-slate-700 hover:border-emerald-500 text-slate-200 font-semibold text-sm transition-all">
+                        Acceso Usuarios Registrados
+                    </a>
+                @endauth
+            </div>
+        </div>
+    </footer>
 </body>
 </html>
