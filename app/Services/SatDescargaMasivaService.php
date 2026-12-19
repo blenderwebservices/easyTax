@@ -8,6 +8,7 @@ use App\Models\SincronizacionSat;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Storage;
+use PhpCfdi\Credentials\Credential;
 use PhpCfdi\SatWsDescargaMasiva\PackageReader\CfdiPackageReader;
 use PhpCfdi\SatWsDescargaMasiva\PackageReader\MetadataItem;
 use PhpCfdi\SatWsDescargaMasiva\PackageReader\MetadataPackageReader;
@@ -471,7 +472,40 @@ class SatDescargaMasivaService
     private function makeSatService(User $user): Service
     {
         $metadata = $this->certificateService->verifyStoredForUser($user, SatCertificateService::TYPE_FIEL);
-        $fiel = new Fiel($metadata['credential']);
+        /** @var Credential $baseCredential */
+        $baseCredential = $metadata['credential'];
+
+        // OpenSSL 3 on Linux (SECLEVEL=2) rejects OPENSSL_ALGO_SHA1 in openssl_sign(),
+        // which SAT's WS-Security (xmldsig#rsa-sha1) requires. Fall back to PKCS#1 v1.5
+        // DigestInfo encryption when EVP_DigestSign rejects SHA-1.
+        $credential = new class($baseCredential->certificate(), $baseCredential->privateKey()) extends Credential
+        {
+            public function sign(string $data, int $algorithm = OPENSSL_ALGO_SHA256): string
+            {
+                try {
+                    return parent::sign($data, $algorithm);
+                } catch (Throwable $e) {
+                    if ($algorithm !== OPENSSL_ALGO_SHA1) {
+                        throw $e;
+                    }
+
+                    $pkey = openssl_pkey_get_private($this->privateKey()->pem());
+                    if ($pkey === false) {
+                        throw $e;
+                    }
+
+                    $digestInfo = hex2bin('3021300906052b0e03021a05000414').sha1($data, true);
+                    $signature = '';
+                    if (! openssl_private_encrypt($digestInfo, $signature, $pkey, OPENSSL_PKCS1_PADDING)) {
+                        throw $e;
+                    }
+
+                    return $signature;
+                }
+            }
+        };
+
+        $fiel = new Fiel($credential);
         $requestBuilder = new FielRequestBuilder($fiel);
         $webClient = $this->webClient ?? new GuzzleWebClient;
 
