@@ -243,6 +243,24 @@ class SatCertificateUploadTest extends TestCase
         Storage::disk('local')->assertMissing("certificates/users/{$user->id}/csd/certificado.cer");
     }
 
+    public function test_overwrites_stale_password_encrypted_with_different_app_key(): void
+    {
+        $user = User::factory()->create(['rfc' => 'PEAJ890521XXX']);
+        User::whereKey($user->id)->update([
+            'fiel_password' => 'eyJpdiI6ImZha2UiLCJ2YWx1ZSI6ImZha2UiLCJtYWMiOiJpbnZhbGlkIn0=',
+        ]);
+        $user->refresh();
+
+        $fiel = $this->generateSatKeyPair('PEAJ890521XXX', isCsd: false, password: 'NewValidPassword1!');
+
+        $service = app(SatCertificateService::class);
+        $service->storeForUser($user, SatCertificateService::TYPE_FIEL, $fiel['cer'], $fiel['key'], 'NewValidPassword1!');
+
+        $user->refresh();
+        $this->assertEquals('NewValidPassword1!', $user->fiel_password);
+        $this->assertTrue($user->fiel_configurada);
+    }
+
     /**
      * Generate a real X.509 certificate (.cer) and encrypted PKCS#8 private key (.key)
      * with SAT-compatible subject attributes (x500UniqueIdentifier for RFC, OU for CSD).

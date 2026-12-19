@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Exceptions\SatCertificateException;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use PhpCfdi\Credentials\Certificate;
@@ -176,23 +178,25 @@ class SatCertificateService
         $disk->put($keyPath, $keyContents);
 
         if ($type === self::TYPE_FIEL) {
-            $user->update([
+            User::whereKey($user->id)->update([
                 'fiel_cer_path' => $cerPath,
                 'fiel_key_path' => $keyPath,
-                'fiel_password' => $password,
+                'fiel_password' => Crypt::encryptString($password),
                 'fiel_configurada' => true,
                 'fiel_vigencia' => $metadata['valid_to'],
             ]);
         } else {
-            $user->update([
+            User::whereKey($user->id)->update([
                 'csd_cer_path' => $cerPath,
                 'csd_key_path' => $keyPath,
-                'csd_password' => $password,
+                'csd_password' => Crypt::encryptString($password),
                 'csd_numero_serie' => $metadata['serial_number'],
                 'csd_configurado' => true,
                 'csd_vigencia' => $metadata['valid_to'],
             ]);
         }
+
+        $user->refresh();
 
         return $metadata;
     }
@@ -217,8 +221,16 @@ class SatCertificateService
         $isFiel = $type === self::TYPE_FIEL;
         $cerPath = $isFiel ? $user->fiel_cer_path : $user->csd_cer_path;
         $keyPath = $isFiel ? $user->fiel_key_path : $user->csd_key_path;
-        $password = $isFiel ? $user->fiel_password : $user->csd_password;
         $label = $isFiel ? 'e.Firma (FIEL)' : 'CSD';
+
+        try {
+            $password = $isFiel ? $user->fiel_password : $user->csd_password;
+        } catch (DecryptException $e) {
+            throw new SatCertificateException(
+                "No se pudo descifrar la contraseña almacenada de {$label} (posible cambio de APP_KEY). Vuelve a cargar tus archivos.",
+                previous: $e
+            );
+        }
 
         if (empty($cerPath) || empty($keyPath) || empty($password)) {
             throw new SatCertificateException(
@@ -274,7 +286,7 @@ class SatCertificateService
         $disk->deleteDirectory($this->userDirectory($user, $type));
 
         if ($type === self::TYPE_FIEL) {
-            $user->update([
+            User::whereKey($user->id)->update([
                 'fiel_cer_path' => null,
                 'fiel_key_path' => null,
                 'fiel_password' => null,
@@ -282,7 +294,7 @@ class SatCertificateService
                 'fiel_vigencia' => null,
             ]);
         } else {
-            $user->update([
+            User::whereKey($user->id)->update([
                 'csd_cer_path' => null,
                 'csd_key_path' => null,
                 'csd_password' => null,
@@ -291,6 +303,8 @@ class SatCertificateService
                 'csd_vigencia' => null,
             ]);
         }
+
+        $user->refresh();
     }
 
     private function assertCertificateType(Credential $credential, string $expectedType): void
