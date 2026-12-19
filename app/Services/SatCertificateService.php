@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\SatCertificateException;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use PhpCfdi\Credentials\Certificate;
 use PhpCfdi\Credentials\Credential;
@@ -56,6 +57,12 @@ class SatCertificateService
         try {
             $certificate = new Certificate($cerContents);
         } catch (Throwable $e) {
+            Log::warning('Error al parsear certificado .cer SAT', [
+                'exception' => $e->getMessage(),
+                'openssl_error' => openssl_error_string() ?: null,
+                'bytes' => strlen($cerContents),
+            ]);
+
             throw new SatCertificateException(
                 'El archivo .cer no es un certificado X.509 válido del SAT.',
                 previous: $e
@@ -65,6 +72,12 @@ class SatCertificateService
         try {
             $privateKey = new PrivateKey($keyContents, $password);
         } catch (Throwable $e) {
+            Log::warning('Error al descifrar llave privada .key SAT', [
+                'exception' => $e->getMessage(),
+                'openssl_error' => openssl_error_string() ?: null,
+                'bytes' => strlen($keyContents),
+            ]);
+
             throw new SatCertificateException(
                 'No se pudo descifrar la llave privada (.key). Verifica el archivo y la contraseña.',
                 previous: $e

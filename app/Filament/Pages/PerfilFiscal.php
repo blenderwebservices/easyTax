@@ -338,8 +338,8 @@ class PerfilFiscal extends Page
         }
 
         try {
-            $cerContents = (string) file_get_contents($cerFile->getRealPath());
-            $keyContents = (string) file_get_contents($keyFile->getRealPath());
+            $cerContents = (string) ($cerFile->get() ?? @file_get_contents($cerFile->getRealPath()));
+            $keyContents = (string) ($keyFile->get() ?? @file_get_contents($keyFile->getRealPath()));
 
             $certificateService->storeForUser(
                 $user,
