@@ -489,7 +489,14 @@ class SatDescargaMasivaService
                         throw $e;
                     }
 
-                    $pkey = openssl_pkey_get_private($this->privateKey()->pem());
+                    while (openssl_error_string() !== false) {
+                        // Drain stale OpenSSL errors before fallback signing
+                    }
+
+                    $pkey = openssl_pkey_get_private(
+                        $this->privateKey()->pem(),
+                        $this->privateKey()->passPhrase()
+                    );
                     if ($pkey === false) {
                         throw $e;
                     }
