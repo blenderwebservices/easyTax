@@ -129,14 +129,14 @@
                             class="cursor-pointer p-4 rounded-xl border-2 transition-all {{ $regimen === 'actividad_empresarial' ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30' : 'border-slate-200 dark:border-slate-800' }}"
                         >
                             <h4 class="font-bold text-sm text-slate-900 dark:text-white">Actividad Empresarial y Profesional</h4>
-                            <p class="text-xs text-slate-500 mt-1">Deduce compras y gastos. Tasa s/utilidad (~30%).</p>
+                            <p class="text-xs text-slate-500 mt-1">Deduce gastos acumulados. Tarifa progresiva Art. 106 LISR.</p>
                         </div>
                         <div 
                             wire:click="cambiarRegimenWizard('resico')" 
                             class="cursor-pointer p-4 rounded-xl border-2 transition-all {{ $regimen === 'resico' ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30' : 'border-slate-200 dark:border-slate-800' }}"
                         >
                             <h4 class="font-bold text-sm text-slate-900 dark:text-white">Régimen Simplificado (RESICO)</h4>
-                            <p class="text-xs text-slate-500 mt-1">Tasa reducida fija (1.5% directa al ingreso bruto).</p>
+                            <p class="text-xs text-slate-500 mt-1">Tabla mensual oficial (1.00% a 2.50% directo al ingreso).</p>
                         </div>
                     </div>
                 </div>
@@ -163,7 +163,7 @@
                         <h2 class="text-2xl font-bold text-slate-900 dark:text-white mt-1">Borrador de Declaración y Cálculo de Impuestos</h2>
                         <p class="text-sm text-slate-500 dark:text-slate-400">
                             Cálculo legal bajo el régimen: 
-                            <strong class="text-slate-900 dark:text-white">{{ $regimen === 'resico' ? 'RESICO (1.5% s/ingreso)' : 'Actividad Empresarial (30% s/utilidad)' }}</strong>
+                            <strong class="text-slate-900 dark:text-white">{{ $regimen === 'resico' ? 'RESICO Art. 113-E (Tabla ' . number_format($tasaIsrAplicada, 2) . '%)' : 'Actividad Empresarial Art. 106 LISR (Acumulado Ene-' . \App\Models\DeclaracionMensual::nombreMes($mes) . ')' }}</strong>
                         </p>
                     </div>
                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
@@ -177,37 +177,72 @@
                         I. Determinación del Impuesto Sobre la Renta (ISR)
                     </div>
 
-                    <div class="flex justify-between">
-                        <span class="text-slate-400">Total Ingresos Cobrados del Mes:</span>
-                        <span class="font-bold">${{ number_format($ingresosTotales, 2) }}</span>
-                    </div>
-
                     @if($regimen === 'actividad_empresarial')
                         <div class="flex justify-between">
-                            <span class="text-slate-400">(-) Total Deducciones Autorizadas:</span>
-                            <span class="font-bold text-rose-400">-${{ number_format($deduccionesTotales, 2) }}</span>
+                            <span class="text-slate-400">Ingresos Acumulados (Ene - {{ \App\Models\DeclaracionMensual::nombreMes($mes) }}):</span>
+                            <span class="font-bold">${{ number_format($ingresosAcumulados, 2) }}</span>
+                        </div>
+
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">(-) Deducciones Autorizadas Acumuladas:</span>
+                            <span class="font-bold text-rose-400">-${{ number_format($deduccionesAcumuladas, 2) }}</span>
+                        </div>
+
+                        <div class="flex justify-between pt-2 border-t border-slate-800">
+                            <span class="text-slate-300 font-bold">Base Gravable Acumulada (Art. 106 LISR):</span>
+                            <span class="font-bold text-emerald-300">${{ number_format($baseGravable, 2) }}</span>
+                        </div>
+
+                        <div class="flex justify-between text-xs text-slate-400">
+                            <span>(-) Límite Inferior Tarifa Acumulada:</span>
+                            <span>${{ number_format($limiteInferior, 2) }}</span>
+                        </div>
+
+                        <div class="flex justify-between text-xs text-slate-400">
+                            <span>Impuesto Marginal ({{ number_format($tasaIsrAplicada, 2) }}% s/excedente ${{ number_format($excedente, 2) }}):</span>
+                            <span>${{ number_format($impuestoMarginal, 2) }}</span>
+                        </div>
+
+                        <div class="flex justify-between text-xs text-slate-400">
+                            <span>(+) Cuota Fija Acumulada:</span>
+                            <span>${{ number_format($cuotaFija, 2) }}</span>
+                        </div>
+
+                        <div class="flex justify-between">
+                            <span class="text-slate-300">ISR Causado Acumulado:</span>
+                            <span class="font-bold">${{ number_format($isrDeterminado, 2) }}</span>
+                        </div>
+
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">(-) Pagos Provisionales Anteriores del Ejercicio:</span>
+                            <span class="font-bold text-rose-400">-${{ number_format($pagosProvisionalesPrevios, 2) }}</span>
+                        </div>
+
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">(-) ISR Retenido Acumulado:</span>
+                            <span class="font-bold text-rose-400">-${{ number_format($retencionesAcumuladas, 2) }}</span>
                         </div>
                     @else
-                        <div class="flex justify-between text-xs text-slate-500">
-                            <span>(RESICO no aplica deducciones autorizadas para ISR):</span>
-                            <span>$0.00</span>
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Ingresos Cobrados del Mes (RESICO):</span>
+                            <span class="font-bold">${{ number_format($ingresosTotales, 2) }}</span>
+                        </div>
+
+                        <div class="flex justify-between pt-2 border-t border-slate-800">
+                            <span class="text-slate-300 font-bold">Base Gravable para ISR:</span>
+                            <span class="font-bold text-emerald-300">${{ number_format($baseGravable, 2) }}</span>
+                        </div>
+
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">ISR Causado (Tabla Art. 113-E: {{ number_format($tasaIsrAplicada, 2) }}%):</span>
+                            <span class="font-bold">${{ number_format($isrDeterminado, 2) }}</span>
+                        </div>
+
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">(-) ISR Retenido por Personas Morales:</span>
+                            <span class="font-bold text-rose-400">-${{ number_format($retenciones, 2) }}</span>
                         </div>
                     @endif
-
-                    <div class="flex justify-between pt-2 border-t border-slate-800">
-                        <span class="text-slate-300 font-bold">Base Gravable para ISR:</span>
-                        <span class="font-bold text-emerald-300">${{ number_format($baseGravable, 2) }}</span>
-                    </div>
-
-                    <div class="flex justify-between">
-                        <span class="text-slate-400">ISR Causado ({{ $regimen === 'resico' ? '1.50%' : '30.00%' }}):</span>
-                        <span class="font-bold">${{ number_format($isrDeterminado, 2) }}</span>
-                    </div>
-
-                    <div class="flex justify-between">
-                        <span class="text-slate-400">(-) ISR Retenido por Personas Morales:</span>
-                        <span class="font-bold text-rose-400">-${{ number_format($retenciones, 2) }}</span>
-                    </div>
 
                     <div class="flex justify-between pt-2 border-t border-slate-800 font-sans">
                         <span class="font-bold text-white text-base">ISR a Pagar al SAT:</span>

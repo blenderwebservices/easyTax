@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\SatTaxTablesService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -47,19 +48,20 @@ class DeclaracionMensual extends Model
         $ingresos = (float) $this->ingresos_totales;
         $deducciones = (float) $this->deducciones_totales;
         $retenciones = (float) $this->retenciones_isr;
+        $tables = app(SatTaxTablesService::class);
 
         if ($regimen === 'resico') {
-            // RESICO: Tasa fija según tabla ingresos (1.0% a 2.5%, default 1.5% para el demo)
-            $this->base_gravable_isr = $ingresos;
-            $this->tasa_isr_aplicada = 1.50;
-            $this->isr_determinado = round($ingresos * 0.015, 2);
+            $resico = $tables->calculateResico($ingresos);
+            $this->base_gravable_isr = $resico['base_gravable'];
+            $this->tasa_isr_aplicada = $resico['tasa_aplicable'];
+            $this->isr_determinado = $resico['isr_determinado'];
             $this->isr_a_pagar = max(0, round($this->isr_determinado - $retenciones, 2));
         } else {
-            // Actividad Empresarial: Base gravable = Ingresos - Deducciones
-            $base = max(0, $ingresos - $deducciones);
-            $this->base_gravable_isr = $base;
-            $this->tasa_isr_aplicada = 30.00;
-            $this->isr_determinado = round($base * 0.30, 2);
+            $base = max(0, round($ingresos - $deducciones, 2));
+            $art106 = $tables->calculateActividadEmpresarial($base, max(1, (int) ($this->mes ?: 1)));
+            $this->base_gravable_isr = $art106['base_gravable'];
+            $this->tasa_isr_aplicada = $art106['porcentaje_excedente'];
+            $this->isr_determinado = $art106['isr_determinado'];
             $this->isr_a_pagar = max(0, round($this->isr_determinado - $retenciones, 2));
         }
 

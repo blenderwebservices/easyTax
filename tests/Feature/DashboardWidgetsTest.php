@@ -6,8 +6,10 @@ use App\Filament\Widgets\GraficoFiscalWidget;
 use App\Filament\Widgets\RegimenFiscalWidget;
 use App\Filament\Widgets\ResumenFiscalWidget;
 use App\Models\ComprobanteFiscal;
+use App\Models\DeclaracionMensual;
 use App\Models\User;
 use App\Services\FiscalDashboardService;
+use App\Services\SatTaxTablesService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -112,22 +114,94 @@ class DashboardWidgetsTest extends TestCase
         $service = app(FiscalDashboardService::class);
         $summary = $service->calculateMonthSummary($user, $mes, $anio);
 
-        // Actividad Empresarial: Base = 10000 - 4000 = 6000; ISR = 6000 * 0.30 - 1000 = 800
+        // Actividad Empresarial (Art. 106 LISR): Base = 10000 - 4000 = 6000
+        $expectedArt106 = app(SatTaxTablesService::class)->calculateActividadEmpresarial(6000.00, $mes);
+        $expectedIsrAPagar = max(0.0, round($expectedArt106['isr_determinado'] - 1000.00, 2));
         // IVA: 1600 - 640 - 500 = 460
         $this->assertEquals(10000.00, $summary['ingresos']);
         $this->assertEquals(4000.00, $summary['deducciones']);
         $this->assertEquals(1, $summary['conteo_ingresos']);
         $this->assertEquals(1, $summary['conteo_deducciones']);
-        $this->assertEquals(800.00, $summary['isr_a_pagar']);
+        $this->assertEquals($expectedIsrAPagar, $summary['isr_a_pagar']);
         $this->assertEquals(460.00, $summary['iva_a_pagar']);
-        $this->assertEquals(1260.00, $summary['total_impuestos']);
+        $this->assertEquals(round($expectedIsrAPagar + 460.00, 2), $summary['total_impuestos']);
 
-        // Switch to RESICO: ISR = max(0, 10000 * 0.015 - 1000) = 0; IVA = 460
+        // Switch to RESICO (10,000 <= 25,000 -> 1.00% = 100; max(0, 100 - 1000) = 0; IVA = 460)
         $user->update(['regimen_fiscal' => 'resico']);
         $resicoSummary = $service->calculateMonthSummary($user->fresh(), $mes, $anio);
+        $this->assertEquals(1.00, $resicoSummary['tasa_isr_aplicada']);
         $this->assertEquals(0.00, $resicoSummary['isr_a_pagar']);
         $this->assertEquals(460.00, $resicoSummary['iva_a_pagar']);
         $this->assertEquals(460.00, $resicoSummary['total_impuestos']);
+    }
+
+    public function test_actividad_empresarial_accumulates_year_to_date_and_subtracts_prior_provisional_payments(): void
+    {
+        $user = User::factory()->create([
+            'rfc' => 'PEAJ890521XXX',
+            'regimen_fiscal' => 'actividad_empresarial',
+        ]);
+
+        // Enero: ingreso 15,000 -> ISR Art. 106 mes 1 = 1,552.78
+        ComprobanteFiscal::create([
+            'user_id' => $user->id,
+            'uuid' => (string) Str::uuid(),
+            'tipo' => 'ingreso',
+            'emisor_rfc' => $user->rfc,
+            'emisor_nombre' => 'EMISOR',
+            'receptor_rfc' => 'CLI010101AAA',
+            'receptor_nombre' => 'CLIENTE',
+            'fecha_emision' => '2026-01-15',
+            'subtotal' => 15000.00,
+            'iva_trasladado' => 2400.00,
+            'total' => 17400.00,
+            'concepto_principal' => 'Servicio Enero',
+            'es_deducible' => false,
+            'mes' => 1,
+            'anio' => 2026,
+            'estado_sat' => 'vigente',
+        ]);
+
+        DeclaracionMensual::create([
+            'user_id' => $user->id,
+            'folio_declaracion' => 'DEC-202601-0001',
+            'mes' => 1,
+            'anio' => 2026,
+            'regimen_fiscal' => 'actividad_empresarial',
+            'tipo_declaracion' => 'normal',
+            'ingresos_totales' => 15000.00,
+            'deducciones_totales' => 0.00,
+            'isr_a_pagar' => 1552.78,
+            'estado' => 'presentada',
+        ]);
+
+        // Febrero: ingreso 15,000 -> Acumulado Ene-Feb = 30,000 -> ISR Art. 106 mes 2 = 3,105.56
+        // Menos pago provisional de Enero (1,552.78) = 1,552.78
+        ComprobanteFiscal::create([
+            'user_id' => $user->id,
+            'uuid' => (string) Str::uuid(),
+            'tipo' => 'ingreso',
+            'emisor_rfc' => $user->rfc,
+            'emisor_nombre' => 'EMISOR',
+            'receptor_rfc' => 'CLI010101AAA',
+            'receptor_nombre' => 'CLIENTE',
+            'fecha_emision' => '2026-02-15',
+            'subtotal' => 15000.00,
+            'iva_trasladado' => 2400.00,
+            'total' => 17400.00,
+            'concepto_principal' => 'Servicio Febrero',
+            'es_deducible' => false,
+            'mes' => 2,
+            'anio' => 2026,
+            'estado_sat' => 'vigente',
+        ]);
+
+        $summaryFeb = app(FiscalDashboardService::class)->calculateMonthSummary($user, 2, 2026);
+        $this->assertEquals(15000.00, $summaryFeb['ingresos']);
+        $this->assertEquals(30000.00, $summaryFeb['ingresos_acumulados']);
+        $this->assertEquals(1552.78, $summaryFeb['pagos_provisionales_previos']);
+        $this->assertEquals(3105.56, $summaryFeb['isr_determinado']);
+        $this->assertEquals(1552.78, $summaryFeb['isr_a_pagar']);
     }
 
     public function test_widgets_display_real_data_and_zero_when_user_has_no_cfdis(): void

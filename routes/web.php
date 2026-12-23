@@ -4,6 +4,7 @@ use App\Http\Controllers\DocumentoFiscalController;
 use App\Models\ComprobanteFiscal;
 use App\Models\DeclaracionMensual;
 use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -82,6 +83,28 @@ XML;
         'Content-Disposition' => "attachment; filename=\"CFDI-{$cfdi->uuid}.xml\"",
     ]);
 })->name('cfdi.xml');
+
+Route::middleware('auth')->group(function () {
+    Route::post('/theme/front', function (Request $request) {
+        $validated = $request->validate([
+            'theme' => ['required', 'string', 'in:light,dark,system'],
+        ]);
+
+        $request->user()->update(['theme_front' => $validated['theme']]);
+
+        return response()->json(['theme_front' => $validated['theme']]);
+    })->name('theme.front.update');
+
+    Route::post('/theme/back', function (Request $request) {
+        $validated = $request->validate([
+            'theme' => ['required', 'string', 'in:light,dark,system'],
+        ]);
+
+        $request->user()->update(['theme_back' => $validated['theme']]);
+
+        return response()->json(['theme_back' => $validated['theme']]);
+    })->name('theme.back.update');
+});
 
 // Descarga y vista imprimible de documentos fiscales SAT (solo última versión solicitada por usuario)
 Route::middleware('auth')->group(function () {

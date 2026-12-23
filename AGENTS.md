@@ -1,47 +1,32 @@
-<laravel-boost-guidelines>
-# Laravel Application
+# Reglas de Trabajo — Astro Traductor Nativo macOS
 
-This repository contains a Laravel application. Complete the following setup before working on the user's request.
+## Registro de Documentación y Planes
 
-## Prerequisites
+Para cualquier trabajo, desarrollo o sesión en este proyecto:
 
-Verify that PHP and Composer are available:
+1. **Planes de Implementación (`Implementation Plan`)**:
+   - Cada vez que se elabore un plan de implementación, además del artefacto interno, debe guardarse en la carpeta `docs/` del proyecto con una marca de fecha y hora.
+   - Formato de nomenclatura: `docs/YYYY-MM-DD_HH-mm_implementation_plan.md`.
 
-```sh
-php -v
-composer -V
-```
+2. **Reportes de Entrega (`Walkthrough`)**:
+   - Al concluir las tareas o cambios al final de cada chat o ciclo de trabajo, guardar el documento de walkthrough en la carpeta `docs/` con su respectiva marca de fecha y hora.
+   - Formato de nomenclatura: `docs/YYYY-MM-DD_HH-mm_walkthrough.md`.
 
-If either command is unavailable, detect the user's operating system and install the prerequisites with the appropriate command:
+3. **Notas y Scratchpads (si aplica)**:
+   - Cualquier archivo de checklist o scratchpad relevante debe resguardarse en `docs/` siguiendo el mismo formato de timestamp: `docs/YYYY-MM-DD_HH-mm_scratchpad.md`.
 
-macOS:
+4. **Nomenclatura de Versión del DMG**:
+   - Cada nuevo paquete `.dmg` debe nombrarse estrictamente en el formato:
+     `Astro-1.0.[año YYYY].[mes MM].[dia DD].[Hora HHMM].dmg`
+     (Ejemplo: `Astro-1.0.2026.11.27.1330.dmg`).
 
-```sh
-/bin/bash -c "$(curl -fsSL https://php.new/install/mac/8.5)"
-```
+---
 
-Windows PowerShell:
+## React Native macOS
 
-```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://php.new/install/windows/8.5'))
-```
+- `npm run macos` para iniciar la aplicación en macOS.
+- `npx pod-install macos` para instalar dependencias nativas de CocoaPods en la carpeta `macos`.
+- `npx tsc --noEmit` para verificar tipos TypeScript.
 
-Linux:
+---
 
-```sh
-/bin/bash -c "$(curl -fsSL https://php.new/install/linux/8.5)"
-```
-
-After installation, ask the user to restart their terminal. If the agent needs the restarted shell to continue, ask the user to reopen their terminal and rerun their original prompt.
-
-## Agent Setup
-
-Install Laravel Boost from the application root before making application changes:
-
-```sh
-composer require laravel/boost --dev
-php artisan boost:install
-```
-
-Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
-</laravel-boost-guidelines>

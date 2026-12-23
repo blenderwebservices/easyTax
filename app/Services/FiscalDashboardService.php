@@ -9,6 +9,10 @@ use Carbon\Carbon;
 
 class FiscalDashboardService
 {
+    public function __construct(
+        private readonly ?SatTaxTablesService $taxTables = null,
+    ) {}
+
     /**
      * Determine the target month/year to display on the dashboard:
      * current month if the user has CFDIs in it, otherwise the most recent month with CFDIs,
@@ -48,7 +52,8 @@ class FiscalDashboardService
     }
 
     /**
-     * Calculate real income, deductions, withholdings, and estimated taxes for a user in a given month.
+     * Calculate real income, deductions, withholdings, cumulative provisional ISR (Art. 106 LISR),
+     * RESICO monthly ISR (Art. 113-E LISR), and monthly definitive IVA.
      *
      * @return array{
      *     mes: int,
@@ -62,9 +67,21 @@ class FiscalDashboardService
      *     retenciones_iva: float,
      *     iva_trasladado: float,
      *     iva_acreditable: float,
+     *     ingresos_acumulados: float,
+     *     deducciones_acumuladas: float,
+     *     retenciones_isr_acumuladas: float,
+     *     pagos_provisionales_previos: float,
+     *     base_gravable: float,
+     *     tasa_isr_aplicada: float,
+     *     limite_inferior: float,
+     *     cuota_fija: float,
+     *     excedente: float,
+     *     impuesto_marginal: float,
+     *     isr_determinado: float,
      *     isr_a_pagar: float,
      *     iva_a_pagar: float,
-     *     total_impuestos: float
+     *     total_impuestos: float,
+     *     es_acumulativo: bool
      * }
      */
     public function calculateMonthSummary(?User $user, int $mes, int $anio): array
@@ -82,11 +99,25 @@ class FiscalDashboardService
                 'retenciones_iva' => 0.0,
                 'iva_trasladado' => 0.0,
                 'iva_acreditable' => 0.0,
+                'ingresos_acumulados' => 0.0,
+                'deducciones_acumuladas' => 0.0,
+                'retenciones_isr_acumuladas' => 0.0,
+                'pagos_provisionales_previos' => 0.0,
+                'base_gravable' => 0.0,
+                'tasa_isr_aplicada' => 0.0,
+                'limite_inferior' => 0.0,
+                'cuota_fija' => 0.0,
+                'excedente' => 0.0,
+                'impuesto_marginal' => 0.0,
+                'isr_determinado' => 0.0,
                 'isr_a_pagar' => 0.0,
                 'iva_a_pagar' => 0.0,
                 'total_impuestos' => 0.0,
+                'es_acumulativo' => false,
             ];
         }
+
+        $tables = $this->taxTables ?? app(SatTaxTablesService::class);
 
         $ingresosQuery = ComprobanteFiscal::where('user_id', $user->id)
             ->where('estado_sat', 'vigente')
@@ -114,11 +145,62 @@ class FiscalDashboardService
         $regimen = $user->regimen_fiscal ?? 'actividad_empresarial';
 
         if ($regimen === 'resico') {
-            $baseGravable = $ingresos;
-            $isrAPagar = max(0.0, round(($baseGravable * 0.015) - $retencionesIsr, 2));
+            $resico = $tables->calculateResico($ingresos);
+            $ingresosAcumulados = $ingresos;
+            $deduccionesAcumuladas = 0.0;
+            $retencionesAcumuladas = $retencionesIsr;
+            $pagosPrevios = 0.0;
+            $baseGravable = $resico['base_gravable'];
+            $tasaAplicada = $resico['tasa_aplicable'];
+            $limiteInferior = 0.0;
+            $cuotaFija = 0.0;
+            $excedente = 0.0;
+            $impuestoMarginal = 0.0;
+            $isrDeterminado = $resico['isr_determinado'];
+            $isrAPagar = max(0.0, round($isrDeterminado - $retencionesIsr, 2));
+            $esAcumulativo = false;
         } else {
-            $baseGravable = max(0.0, $ingresos - $deducciones);
-            $isrAPagar = max(0.0, round(($baseGravable * 0.30) - $retencionesIsr, 2));
+            // Actividad Empresarial / Arrendamiento: Acumulado Ene..Mes + Tarifa Art. 106 LISR
+            $ingresosAcumulados = round((float) ComprobanteFiscal::where('user_id', $user->id)
+                ->where('estado_sat', 'vigente')
+                ->where('tipo', 'ingreso')
+                ->where('anio', $anio)
+                ->whereBetween('mes', [1, $mes])
+                ->sum('subtotal'), 2);
+
+            $deduccionesAcumuladas = round((float) ComprobanteFiscal::where('user_id', $user->id)
+                ->where('estado_sat', 'vigente')
+                ->where('tipo', 'egreso')
+                ->where('es_deducible', true)
+                ->where('anio', $anio)
+                ->whereBetween('mes', [1, $mes])
+                ->sum('subtotal'), 2);
+
+            $retencionesAcumuladas = round((float) ComprobanteFiscal::where('user_id', $user->id)
+                ->where('estado_sat', 'vigente')
+                ->where('tipo', 'ingreso')
+                ->where('anio', $anio)
+                ->whereBetween('mes', [1, $mes])
+                ->sum('isr_retenido'), 2);
+
+            $pagosPrevios = round((float) DeclaracionMensual::where('user_id', $user->id)
+                ->where('anio', $anio)
+                ->where('mes', '<', $mes)
+                ->whereIn('estado', ['presentada', 'pagada'])
+                ->sum('isr_a_pagar'), 2);
+
+            $baseAcumulada = max(0.0, round($ingresosAcumulados - $deduccionesAcumuladas, 2));
+            $art106 = $tables->calculateActividadEmpresarial($baseAcumulada, $mes);
+
+            $baseGravable = $art106['base_gravable'];
+            $tasaAplicada = $art106['porcentaje_excedente'];
+            $limiteInferior = $art106['limite_inferior'];
+            $cuotaFija = $art106['cuota_fija'];
+            $excedente = $art106['excedente'];
+            $impuestoMarginal = $art106['impuesto_marginal'];
+            $isrDeterminado = $art106['isr_determinado'];
+            $isrAPagar = max(0.0, round($isrDeterminado - $pagosPrevios - $retencionesAcumuladas, 2));
+            $esAcumulativo = true;
         }
 
         $ivaAPagar = max(0.0, round($ivaTrasladado - $ivaAcreditable - $retencionesIva, 2));
@@ -136,9 +218,21 @@ class FiscalDashboardService
             'retenciones_iva' => $retencionesIva,
             'iva_trasladado' => $ivaTrasladado,
             'iva_acreditable' => $ivaAcreditable,
+            'ingresos_acumulados' => $ingresosAcumulados,
+            'deducciones_acumuladas' => $deduccionesAcumuladas,
+            'retenciones_isr_acumuladas' => $retencionesAcumuladas,
+            'pagos_provisionales_previos' => $pagosPrevios,
+            'base_gravable' => $baseGravable,
+            'tasa_isr_aplicada' => $tasaAplicada,
+            'limite_inferior' => $limiteInferior,
+            'cuota_fija' => $cuotaFija,
+            'excedente' => $excedente,
+            'impuesto_marginal' => $impuestoMarginal,
+            'isr_determinado' => $isrDeterminado,
             'isr_a_pagar' => $isrAPagar,
             'iva_a_pagar' => $ivaAPagar,
             'total_impuestos' => $totalImpuestos,
+            'es_acumulativo' => $esAcumulativo,
         ];
     }
 

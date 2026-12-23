@@ -7,6 +7,7 @@ use App\Models\ComprobanteFiscal;
 use App\Models\DeclaracionMensual;
 use App\Models\User;
 use App\Services\SatCertificateService;
+use App\Services\SatTaxTablesService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -105,17 +106,21 @@ class AsistenteDeclaracionTest extends TestCase
             'estado_sat' => 'vigente',
         ]);
 
+        $expectedArt106 = app(SatTaxTablesService::class)->calculateActividadEmpresarial(15000.00, now()->month);
+        $expectedIsrAPagar = max(0.0, round($expectedArt106['isr_determinado'] - 2000.00, 2));
+        $expectedTotal = round($expectedIsrAPagar + 2400.00, 2);
+
         Livewire::actingAs($user)
             ->test(AsistenteDeclaracion::class)
             ->call('irPaso2')
             ->assertSet('step', 2)
             ->assertSet('baseGravable', 15000.0)
-            ->assertSet('isrDeterminado', 4500.0)
-            ->assertSet('isrAPagar', 2500.0)
+            ->assertSet('isrDeterminado', $expectedArt106['isr_determinado'])
+            ->assertSet('isrAPagar', $expectedIsrAPagar)
             ->assertSet('ivaTrasladado', 3200.0)
             ->assertSet('ivaAcreditable', 800.0)
             ->assertSet('ivaAPagar', 2400.0)
-            ->assertSet('totalAPagar', 4900.0)
+            ->assertSet('totalAPagar', $expectedTotal)
             ->call('firmarYEnviarSat')
             ->assertSet('step', 3)
             ->assertSet('firmadaConFielReal', true);
@@ -123,9 +128,9 @@ class AsistenteDeclaracionTest extends TestCase
         $declaracion = DeclaracionMensual::where('user_id', $user->id)->firstOrFail();
         $this->assertEquals(20000.00, (float) $declaracion->ingresos_totales);
         $this->assertEquals(5000.00, (float) $declaracion->deducciones_totales);
-        $this->assertEquals(2500.00, (float) $declaracion->isr_a_pagar);
+        $this->assertEquals($expectedIsrAPagar, (float) $declaracion->isr_a_pagar);
         $this->assertEquals(2400.00, (float) $declaracion->iva_a_pagar);
-        $this->assertEquals(4900.00, (float) $declaracion->total_a_pagar);
+        $this->assertEquals($expectedTotal, (float) $declaracion->total_a_pagar);
         $this->assertEquals('presentada', $declaracion->estado);
         $this->assertNotEmpty($declaracion->sello_digital_sat);
     }

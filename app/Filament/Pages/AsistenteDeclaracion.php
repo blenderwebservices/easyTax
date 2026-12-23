@@ -52,6 +52,27 @@ class AsistenteDeclaracion extends Page
 
     public int $numFacturasRecibidas = 0;
 
+    // Cumulative / Official SAT breakdown
+    public float $ingresosAcumulados = 0.00;
+
+    public float $deduccionesAcumuladas = 0.00;
+
+    public float $retencionesAcumuladas = 0.00;
+
+    public float $pagosProvisionalesPrevios = 0.00;
+
+    public float $tasaIsrAplicada = 0.00;
+
+    public float $limiteInferior = 0.00;
+
+    public float $cuotaFija = 0.00;
+
+    public float $excedente = 0.00;
+
+    public float $impuestoMarginal = 0.00;
+
+    public bool $esAcumulativo = true;
+
     // Calculation results
     public float $baseGravable = 0.00;
 
@@ -130,17 +151,21 @@ class AsistenteDeclaracion extends Page
         $this->numFacturasRecibidas = $summary['conteo_deducciones'];
         $this->ivaTrasladado = $summary['iva_trasladado'];
         $this->ivaAcreditable = $summary['iva_acreditable'];
+        $this->ingresosAcumulados = $summary['ingresos_acumulados'];
+        $this->deduccionesAcumuladas = $summary['deducciones_acumuladas'];
+        $this->retencionesAcumuladas = $summary['retenciones_isr_acumuladas'];
+        $this->pagosProvisionalesPrevios = $summary['pagos_provisionales_previos'];
+        $this->baseGravable = $summary['base_gravable'];
+        $this->tasaIsrAplicada = $summary['tasa_isr_aplicada'];
+        $this->limiteInferior = $summary['limite_inferior'];
+        $this->cuotaFija = $summary['cuota_fija'];
+        $this->excedente = $summary['excedente'];
+        $this->impuestoMarginal = $summary['impuesto_marginal'];
+        $this->isrDeterminado = $summary['isr_determinado'];
         $this->isrAPagar = $summary['isr_a_pagar'];
         $this->ivaAPagar = $summary['iva_a_pagar'];
         $this->totalAPagar = $summary['total_impuestos'];
-
-        if ($this->regimen === 'resico') {
-            $this->baseGravable = $this->ingresosTotales;
-            $this->isrDeterminado = round($this->baseGravable * 0.015, 2);
-        } else {
-            $this->baseGravable = max(0, round($this->ingresosTotales - $this->deduccionesTotales, 2));
-            $this->isrDeterminado = round($this->baseGravable * 0.30, 2);
-        }
+        $this->esAcumulativo = $summary['es_acumulativo'];
     }
 
     public function calcularImpuestos(): void
@@ -234,12 +259,12 @@ class AsistenteDeclaracion extends Page
             'anio' => $this->anio,
             'regimen_fiscal' => $this->regimen,
             'tipo_declaracion' => 'normal',
-            'ingresos_totales' => $this->ingresosTotales,
-            'deducciones_totales' => $this->deduccionesTotales,
-            'retenciones_isr' => $this->retenciones,
+            'ingresos_totales' => $this->esAcumulativo ? $this->ingresosAcumulados : $this->ingresosTotales,
+            'deducciones_totales' => $this->esAcumulativo ? $this->deduccionesAcumuladas : $this->deduccionesTotales,
+            'retenciones_isr' => $this->esAcumulativo ? $this->retencionesAcumuladas : $this->retenciones,
             'retenciones_iva' => $this->retencionesIva,
             'base_gravable_isr' => $this->baseGravable,
-            'tasa_isr_aplicada' => ($this->regimen === 'resico') ? 1.50 : 30.00,
+            'tasa_isr_aplicada' => $this->tasaIsrAplicada,
             'isr_determinado' => $this->isrDeterminado,
             'isr_a_pagar' => $this->isrAPagar,
             'iva_trasladado' => $this->ivaTrasladado,
