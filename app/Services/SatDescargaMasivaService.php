@@ -329,6 +329,10 @@ class SatDescargaMasivaService
         $tfdNs = $namespaces['tfd'] ?? 'http://www.sat.gob.mx/TimbreFiscalDigital';
 
         $attrs = $xml->attributes();
+        $tipoComprobanteSat = strtoupper((string) ($attrs['TipoDeComprobante'] ?? 'I'));
+        if (! in_array($tipoComprobanteSat, ['I', 'E', 'P', 'N', 'T'], true)) {
+            $tipoComprobanteSat = 'I';
+        }
         $serie = (string) ($attrs['Serie'] ?? '');
         $folio = (string) ($attrs['Folio'] ?? '');
         $fechaStr = (string) ($attrs['Fecha'] ?? now()->toDateTimeString());
@@ -384,10 +388,37 @@ class SatDescargaMasivaService
         }
 
         $uuid = '';
+        $complemento = null;
+        $montoPagado = null;
+
         if (isset($cfdiChildren->Complemento)) {
             $tfdChildren = $cfdiChildren->Complemento->children($tfdNs);
             if (isset($tfdChildren->TimbreFiscalDigital)) {
                 $uuid = strtolower((string) ($tfdChildren->TimbreFiscalDigital->attributes()['UUID'] ?? ''));
+            }
+
+            foreach ($namespaces as $nsUri) {
+                $compChildren = $cfdiChildren->Complemento->children($nsUri);
+
+                if (str_contains($nsUri, 'Pagos') && isset($compChildren->Pagos)) {
+                    $complemento = 'pagos';
+                    if (isset($compChildren->Pagos->Totales)) {
+                        $montoPagado = (float) ($compChildren->Pagos->Totales->attributes()['MontoTotalPagos'] ?? 0);
+                    } elseif (isset($compChildren->Pagos->Pago)) {
+                        $sum = 0.0;
+                        foreach ($compChildren->Pagos->Pago as $pago) {
+                            $sum += (float) ($pago->attributes()['Monto'] ?? 0);
+                        }
+                        $montoPagado = round($sum, 2);
+                    }
+                } elseif (str_contains($nsUri, 'nomina') && isset($compChildren->Nomina)) {
+                    $complemento = 'nomina';
+                    if ($isrRetenido === 0.0 && isset($compChildren->Nomina->Deducciones)) {
+                        $isrRetenido = (float) ($compChildren->Nomina->Deducciones->attributes()['TotalImpuestosRetenidos'] ?? 0);
+                    }
+                } elseif (str_contains($nsUri, 'CartaPorte') && isset($compChildren->CartaPorte)) {
+                    $complemento = 'cartaporte';
+                }
             }
         }
 
@@ -398,6 +429,22 @@ class SatDescargaMasivaService
         $isIssued = $downloadDirection === self::ALCANCE_EMITIDOS
             || ($emisorRfc !== '' && strtoupper((string) $user->rfc) === $emisorRfc);
 
+        if ($conceptoPrincipal === 'Comprobante CFDI descargado del SAT') {
+            $conceptoPrincipal = match ($tipoComprobanteSat) {
+                'P' => 'Complemento de Recepción de Pagos (REP)',
+                'N' => 'Recibo de Nómina (CFDI)',
+                'T' => 'CFDI de Traslado / Carta Porte',
+                'E' => 'Nota de Crédito / Egreso',
+                default => $conceptoPrincipal,
+            };
+        }
+
+        $esDeducible = match ($tipoComprobanteSat) {
+            'P', 'T' => false,
+            'N' => $isIssued,
+            default => ! $isIssued,
+        };
+
         $xmlPath = "cfdis/users/{$user->id}/{$uuid}.xml";
         Storage::disk(self::DISK)->put($xmlPath, $xmlContent);
 
@@ -406,6 +453,8 @@ class SatDescargaMasivaService
             [
                 'user_id' => $user->id,
                 'tipo' => $isIssued ? 'ingreso' : 'egreso',
+                'tipo_comprobante_sat' => $tipoComprobanteSat,
+                'complemento' => $complemento,
                 'serie' => $serie !== '' ? $serie : null,
                 'folio' => $folio !== '' ? $folio : substr($uuid, 0, 8),
                 'emisor_rfc' => $emisorRfc,
@@ -422,8 +471,9 @@ class SatDescargaMasivaService
                 'iva_retenido' => round($ivaRetenido, 2),
                 'isr_retenido' => round($isrRetenido, 2),
                 'total' => $total,
+                'monto_pagado' => $montoPagado,
                 'concepto_principal' => $conceptoPrincipal,
-                'es_deducible' => ! $isIssued,
+                'es_deducible' => $esDeducible,
                 'mes' => $fecha->month,
                 'anio' => $fecha->year,
                 'estado_sat' => 'vigente',
@@ -439,34 +489,56 @@ class SatDescargaMasivaService
         $isIssued = $downloadDirection === self::ALCANCE_EMITIDOS
             || strtoupper($item->rfcEmisor) === strtoupper((string) $user->rfc);
 
-        return ComprobanteFiscal::updateOrCreate(
-            ['uuid' => $uuid],
-            [
-                'user_id' => $user->id,
-                'tipo' => $isIssued ? 'ingreso' : 'egreso',
-                'serie' => null,
-                'folio' => substr($uuid, 0, 8),
-                'emisor_rfc' => strtoupper($item->rfcEmisor),
-                'emisor_nombre' => $item->nombreEmisor ?: strtoupper($item->rfcEmisor),
-                'receptor_rfc' => strtoupper($item->rfcReceptor),
-                'receptor_nombre' => $item->nombreReceptor ?: strtoupper($item->rfcReceptor),
-                'fecha_emision' => $fecha->toDateString(),
-                'metodo_pago' => 'PUE',
-                'forma_pago' => '03',
-                'uso_cfdi' => 'G03',
-                'subtotal' => (float) $item->monto,
-                'descuento' => 0,
-                'iva_trasladado' => 0,
-                'iva_retenido' => 0,
-                'isr_retenido' => 0,
-                'total' => (float) $item->monto,
-                'concepto_principal' => 'Metadato CFDI descargado del SAT',
-                'es_deducible' => ! $isIssued,
-                'mes' => $fecha->month,
-                'anio' => $fecha->year,
-                'estado_sat' => $item->estatus === '1' ? 'vigente' : 'cancelado',
-            ]
-        );
+        $tipoSat = strtoupper((string) ($item->efectoComprobante ?: 'I'));
+        if (! in_array($tipoSat, ['I', 'E', 'P', 'N', 'T'], true)) {
+            $tipoSat = 'I';
+        }
+
+        $estadoSat = $item->estatus === '1' ? 'vigente' : 'cancelado';
+
+        $existing = ComprobanteFiscal::where('uuid', $uuid)->first();
+        if ($existing) {
+            $existing->update([
+                'estado_sat' => $estadoSat,
+                'tipo_comprobante_sat' => $existing->tipo_comprobante_sat ?: $tipoSat,
+            ]);
+
+            return $existing->fresh();
+        }
+
+        $esDeducible = match ($tipoSat) {
+            'P', 'T' => false,
+            'N' => $isIssued,
+            default => ! $isIssued,
+        };
+
+        return ComprobanteFiscal::create([
+            'user_id' => $user->id,
+            'uuid' => $uuid,
+            'tipo' => $isIssued ? 'ingreso' : 'egreso',
+            'tipo_comprobante_sat' => $tipoSat,
+            'serie' => null,
+            'folio' => substr($uuid, 0, 8),
+            'emisor_rfc' => strtoupper($item->rfcEmisor),
+            'emisor_nombre' => $item->nombreEmisor ?: strtoupper($item->rfcEmisor),
+            'receptor_rfc' => strtoupper($item->rfcReceptor),
+            'receptor_nombre' => $item->nombreReceptor ?: strtoupper($item->rfcReceptor),
+            'fecha_emision' => $fecha->toDateString(),
+            'metodo_pago' => 'PUE',
+            'forma_pago' => '03',
+            'uso_cfdi' => 'G03',
+            'subtotal' => (float) $item->monto,
+            'descuento' => 0,
+            'iva_trasladado' => 0,
+            'iva_retenido' => 0,
+            'isr_retenido' => 0,
+            'total' => (float) $item->monto,
+            'concepto_principal' => 'Metadato CFDI descargado del SAT',
+            'es_deducible' => $esDeducible,
+            'mes' => $fecha->month,
+            'anio' => $fecha->year,
+            'estado_sat' => $estadoSat,
+        ]);
     }
 
     private function makeSatService(User $user): Service

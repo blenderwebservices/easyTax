@@ -118,37 +118,14 @@ class FiscalDashboardService
         }
 
         $tables = $this->taxTables ?? app(SatTaxTablesService::class);
-
-        $ingresosQuery = ComprobanteFiscal::where('user_id', $user->id)
-            ->where('estado_sat', 'vigente')
-            ->where('tipo', 'ingreso')
-            ->where('mes', $mes)
-            ->where('anio', $anio);
-
-        $ingresos = round((float) (clone $ingresosQuery)->sum('subtotal'), 2);
-        $conteoIngresos = (clone $ingresosQuery)->count();
-        $ivaTrasladado = round((float) (clone $ingresosQuery)->sum('iva_trasladado'), 2);
-        $retencionesIsr = round((float) (clone $ingresosQuery)->sum('isr_retenido'), 2);
-        $retencionesIva = round((float) (clone $ingresosQuery)->sum('iva_retenido'), 2);
-
-        $deduccionesQuery = ComprobanteFiscal::where('user_id', $user->id)
-            ->where('estado_sat', 'vigente')
-            ->where('tipo', 'egreso')
-            ->where('es_deducible', true)
-            ->where('mes', $mes)
-            ->where('anio', $anio);
-
-        $deducciones = round((float) (clone $deduccionesQuery)->sum('subtotal'), 2);
-        $conteoDeducciones = (clone $deduccionesQuery)->count();
-        $ivaAcreditable = round((float) (clone $deduccionesQuery)->sum('iva_trasladado'), 2);
-
+        $monthly = $this->aggregatePeriodTotals($user->id, $anio, $mes, $mes);
         $regimen = $user->regimen_fiscal ?? 'actividad_empresarial';
 
         if ($regimen === 'resico') {
-            $resico = $tables->calculateResico($ingresos);
-            $ingresosAcumulados = $ingresos;
+            $resico = $tables->calculateResico($monthly['ingresos']);
+            $ingresosAcumulados = $monthly['ingresos'];
             $deduccionesAcumuladas = 0.0;
-            $retencionesAcumuladas = $retencionesIsr;
+            $retencionesAcumuladas = $monthly['retenciones_isr'];
             $pagosPrevios = 0.0;
             $baseGravable = $resico['base_gravable'];
             $tasaAplicada = $resico['tasa_aplicable'];
@@ -157,31 +134,14 @@ class FiscalDashboardService
             $excedente = 0.0;
             $impuestoMarginal = 0.0;
             $isrDeterminado = $resico['isr_determinado'];
-            $isrAPagar = max(0.0, round($isrDeterminado - $retencionesIsr, 2));
+            $isrAPagar = max(0.0, round($isrDeterminado - $monthly['retenciones_isr'], 2));
             $esAcumulativo = false;
         } else {
             // Actividad Empresarial / Arrendamiento: Acumulado Ene..Mes + Tarifa Art. 106 LISR
-            $ingresosAcumulados = round((float) ComprobanteFiscal::where('user_id', $user->id)
-                ->where('estado_sat', 'vigente')
-                ->where('tipo', 'ingreso')
-                ->where('anio', $anio)
-                ->whereBetween('mes', [1, $mes])
-                ->sum('subtotal'), 2);
-
-            $deduccionesAcumuladas = round((float) ComprobanteFiscal::where('user_id', $user->id)
-                ->where('estado_sat', 'vigente')
-                ->where('tipo', 'egreso')
-                ->where('es_deducible', true)
-                ->where('anio', $anio)
-                ->whereBetween('mes', [1, $mes])
-                ->sum('subtotal'), 2);
-
-            $retencionesAcumuladas = round((float) ComprobanteFiscal::where('user_id', $user->id)
-                ->where('estado_sat', 'vigente')
-                ->where('tipo', 'ingreso')
-                ->where('anio', $anio)
-                ->whereBetween('mes', [1, $mes])
-                ->sum('isr_retenido'), 2);
+            $ytd = $this->aggregatePeriodTotals($user->id, $anio, 1, $mes);
+            $ingresosAcumulados = $ytd['ingresos'];
+            $deduccionesAcumuladas = $ytd['deducciones'];
+            $retencionesAcumuladas = $ytd['retenciones_isr'];
 
             $pagosPrevios = round((float) DeclaracionMensual::where('user_id', $user->id)
                 ->where('anio', $anio)
@@ -203,21 +163,21 @@ class FiscalDashboardService
             $esAcumulativo = true;
         }
 
-        $ivaAPagar = max(0.0, round($ivaTrasladado - $ivaAcreditable - $retencionesIva, 2));
+        $ivaAPagar = max(0.0, round($monthly['iva_trasladado'] - $monthly['iva_acreditable'] - $monthly['retenciones_iva'], 2));
         $totalImpuestos = round($isrAPagar + $ivaAPagar, 2);
 
         return [
             'mes' => $mes,
             'anio' => $anio,
             'periodo_label' => DeclaracionMensual::nombreMes($mes).' '.$anio,
-            'ingresos' => $ingresos,
-            'deducciones' => $deducciones,
-            'conteo_ingresos' => $conteoIngresos,
-            'conteo_deducciones' => $conteoDeducciones,
-            'retenciones_isr' => $retencionesIsr,
-            'retenciones_iva' => $retencionesIva,
-            'iva_trasladado' => $ivaTrasladado,
-            'iva_acreditable' => $ivaAcreditable,
+            'ingresos' => $monthly['ingresos'],
+            'deducciones' => $monthly['deducciones'],
+            'conteo_ingresos' => $monthly['conteo_ingresos'],
+            'conteo_deducciones' => $monthly['conteo_deducciones'],
+            'retenciones_isr' => $monthly['retenciones_isr'],
+            'retenciones_iva' => $monthly['retenciones_iva'],
+            'iva_trasladado' => $monthly['iva_trasladado'],
+            'iva_acreditable' => $monthly['iva_acreditable'],
             'ingresos_acumulados' => $ingresosAcumulados,
             'deducciones_acumuladas' => $deduccionesAcumuladas,
             'retenciones_isr_acumuladas' => $retencionesAcumuladas,
@@ -271,6 +231,77 @@ class FiscalDashboardService
             'ingresos' => $ingresos,
             'deducciones' => $deducciones,
             'impuestos' => $impuestos,
+        ];
+    }
+
+    /**
+     * Aggregate ingresos, deducciones, IVA and withholdings across a month range,
+     * properly subtracting Credit Notes (E) and excluding REP (P), Transfers (T), and received Payroll (N).
+     *
+     * @return array{
+     *     ingresos: float,
+     *     deducciones: float,
+     *     conteo_ingresos: int,
+     *     conteo_deducciones: int,
+     *     retenciones_isr: float,
+     *     retenciones_iva: float,
+     *     iva_trasladado: float,
+     *     iva_acreditable: float
+     * }
+     */
+    private function aggregatePeriodTotals(int $userId, int $anio, int $mesFrom, int $mesTo): array
+    {
+        $baseIngresos = ComprobanteFiscal::where('user_id', $userId)
+            ->where('estado_sat', 'vigente')
+            ->where('tipo', 'ingreso')
+            ->where('anio', $anio)
+            ->whereBetween('mes', [$mesFrom, $mesTo]);
+
+        $facturasIngreso = (clone $baseIngresos)->where('tipo_comprobante_sat', 'I');
+        $notasCreditoEmitidas = (clone $baseIngresos)->where('tipo_comprobante_sat', 'E');
+
+        $ingresos = max(
+            0.0,
+            round((float) (clone $facturasIngreso)->sum('subtotal') - (float) (clone $notasCreditoEmitidas)->sum('subtotal'), 2)
+        );
+        $ivaTrasladado = max(
+            0.0,
+            round((float) (clone $facturasIngreso)->sum('iva_trasladado') - (float) (clone $notasCreditoEmitidas)->sum('iva_trasladado'), 2)
+        );
+        $conteoIngresos = (clone $facturasIngreso)->count();
+        $retencionesIsr = round((float) (clone $facturasIngreso)->sum('isr_retenido'), 2);
+        $retencionesIva = round((float) (clone $facturasIngreso)->sum('iva_retenido'), 2);
+
+        $baseEgresos = ComprobanteFiscal::where('user_id', $userId)
+            ->where('estado_sat', 'vigente')
+            ->where('tipo', 'egreso')
+            ->where('anio', $anio)
+            ->whereBetween('mes', [$mesFrom, $mesTo]);
+
+        $gastosDeducibles = (clone $baseEgresos)
+            ->where('es_deducible', true)
+            ->whereIn('tipo_comprobante_sat', ['I', 'N']);
+        $notasCreditoRecibidas = (clone $baseEgresos)->where('tipo_comprobante_sat', 'E');
+
+        $deducciones = max(
+            0.0,
+            round((float) (clone $gastosDeducibles)->sum('subtotal') - (float) (clone $notasCreditoRecibidas)->sum('subtotal'), 2)
+        );
+        $ivaAcreditable = max(
+            0.0,
+            round((float) (clone $gastosDeducibles)->sum('iva_trasladado') - (float) (clone $notasCreditoRecibidas)->sum('iva_trasladado'), 2)
+        );
+        $conteoDeducciones = (clone $gastosDeducibles)->count();
+
+        return [
+            'ingresos' => $ingresos,
+            'deducciones' => $deducciones,
+            'conteo_ingresos' => $conteoIngresos,
+            'conteo_deducciones' => $conteoDeducciones,
+            'retenciones_isr' => $retencionesIsr,
+            'retenciones_iva' => $retencionesIva,
+            'iva_trasladado' => $ivaTrasladado,
+            'iva_acreditable' => $ivaAcreditable,
         ];
     }
 }

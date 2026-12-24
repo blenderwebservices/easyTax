@@ -204,6 +204,133 @@ class DashboardWidgetsTest extends TestCase
         $this->assertEquals(1552.78, $summaryFeb['isr_a_pagar']);
     }
 
+    public function test_dashboard_subtracts_credit_notes_and_excludes_rep_traslado_and_received_payroll(): void
+    {
+        $user = User::factory()->create([
+            'rfc' => 'PEAJ890521XXX',
+            'regimen_fiscal' => 'resico',
+        ]);
+
+        $mes = now()->month;
+        $anio = now()->year;
+
+        // Factura ingreso (I): 20,000 + 3,200 IVA
+        ComprobanteFiscal::create([
+            'user_id' => $user->id,
+            'uuid' => (string) Str::uuid(),
+            'tipo' => 'ingreso',
+            'tipo_comprobante_sat' => 'I',
+            'emisor_rfc' => $user->rfc,
+            'emisor_nombre' => 'EMISOR',
+            'receptor_rfc' => 'CLI010101AAA',
+            'receptor_nombre' => 'CLIENTE',
+            'fecha_emision' => now(),
+            'subtotal' => 20000.00,
+            'iva_trasladado' => 3200.00,
+            'total' => 23200.00,
+            'concepto_principal' => 'Venta',
+            'es_deducible' => false,
+            'mes' => $mes,
+            'anio' => $anio,
+            'estado_sat' => 'vigente',
+        ]);
+
+        // Nota de Crédito emitida (E): -5,000 - 800 IVA
+        ComprobanteFiscal::create([
+            'user_id' => $user->id,
+            'uuid' => (string) Str::uuid(),
+            'tipo' => 'ingreso',
+            'tipo_comprobante_sat' => 'E',
+            'emisor_rfc' => $user->rfc,
+            'emisor_nombre' => 'EMISOR',
+            'receptor_rfc' => 'CLI010101AAA',
+            'receptor_nombre' => 'CLIENTE',
+            'fecha_emision' => now(),
+            'subtotal' => 5000.00,
+            'iva_trasladado' => 800.00,
+            'total' => 5800.00,
+            'concepto_principal' => 'Descuento / Devolución',
+            'es_deducible' => false,
+            'mes' => $mes,
+            'anio' => $anio,
+            'estado_sat' => 'vigente',
+        ]);
+
+        // Gasto (I): 8,000 + 1,280 IVA
+        ComprobanteFiscal::create([
+            'user_id' => $user->id,
+            'uuid' => (string) Str::uuid(),
+            'tipo' => 'egreso',
+            'tipo_comprobante_sat' => 'I',
+            'emisor_rfc' => 'PROV010101AAA',
+            'emisor_nombre' => 'PROVEEDOR',
+            'receptor_rfc' => $user->rfc,
+            'receptor_nombre' => 'RECEPTOR',
+            'fecha_emision' => now(),
+            'subtotal' => 8000.00,
+            'iva_trasladado' => 1280.00,
+            'total' => 9280.00,
+            'concepto_principal' => 'Compra',
+            'es_deducible' => true,
+            'mes' => $mes,
+            'anio' => $anio,
+            'estado_sat' => 'vigente',
+        ]);
+
+        // Nota de Crédito de proveedor (E): -2,000 - 320 IVA
+        ComprobanteFiscal::create([
+            'user_id' => $user->id,
+            'uuid' => (string) Str::uuid(),
+            'tipo' => 'egreso',
+            'tipo_comprobante_sat' => 'E',
+            'emisor_rfc' => 'PROV010101AAA',
+            'emisor_nombre' => 'PROVEEDOR',
+            'receptor_rfc' => $user->rfc,
+            'receptor_nombre' => 'RECEPTOR',
+            'fecha_emision' => now(),
+            'subtotal' => 2000.00,
+            'iva_trasladado' => 320.00,
+            'total' => 2320.00,
+            'concepto_principal' => 'Nota crédito proveedor',
+            'es_deducible' => true,
+            'mes' => $mes,
+            'anio' => $anio,
+            'estado_sat' => 'vigente',
+        ]);
+
+        // Nómina recibida (N), REP (P) y Traslado (T): no deben sumar ni a ingresos ni a deducciones
+        ComprobanteFiscal::create([
+            'user_id' => $user->id,
+            'uuid' => (string) Str::uuid(),
+            'tipo' => 'egreso',
+            'tipo_comprobante_sat' => 'N',
+            'complemento' => 'nomina',
+            'emisor_rfc' => 'PAT010101AAA',
+            'emisor_nombre' => 'PATRON',
+            'receptor_rfc' => $user->rfc,
+            'receptor_nombre' => 'EMPLEADO',
+            'fecha_emision' => now(),
+            'subtotal' => 15000.00,
+            'total' => 13500.00,
+            'concepto_principal' => 'Nómina',
+            'es_deducible' => false,
+            'mes' => $mes,
+            'anio' => $anio,
+            'estado_sat' => 'vigente',
+        ]);
+
+        $summary = app(FiscalDashboardService::class)->calculateMonthSummary($user, $mes, $anio);
+
+        // Ingresos: 20,000 - 5,000 = 15,000; IVA trasladado: 3,200 - 800 = 2,400
+        // Deducciones: 8,000 - 2,000 = 6,000; IVA acreditable: 1,280 - 320 = 960
+        // IVA a pagar: 2,400 - 960 = 1,440
+        $this->assertEquals(15000.00, $summary['ingresos']);
+        $this->assertEquals(6000.00, $summary['deducciones']);
+        $this->assertEquals(2400.00, $summary['iva_trasladado']);
+        $this->assertEquals(960.00, $summary['iva_acreditable']);
+        $this->assertEquals(1440.00, $summary['iva_a_pagar']);
+    }
+
     public function test_widgets_display_real_data_and_zero_when_user_has_no_cfdis(): void
     {
         $emptyUser = User::factory()->create(['rfc' => 'EMPT900101XXX']);

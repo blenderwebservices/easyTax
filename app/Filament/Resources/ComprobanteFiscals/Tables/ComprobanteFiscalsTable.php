@@ -3,16 +3,19 @@
 namespace App\Filament\Resources\ComprobanteFiscals\Tables;
 
 use App\Models\ComprobanteFiscal;
+use App\Services\SatStatusService;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Throwable;
 
 class ComprobanteFiscalsTable
 {
@@ -30,11 +33,25 @@ class ComprobanteFiscalsTable
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'ingreso' => 'Ingreso (Emitida)',
-                        'egreso' => 'Gasto (Recibida)',
+                        'ingreso' => 'Emitida',
+                        'egreso' => 'Recibida',
                         'retencion' => 'Retención',
                         default => ucfirst($state),
                     }),
+
+                TextColumn::make('tipo_comprobante_sat')
+                    ->label('Efecto SAT')
+                    ->badge()
+                    ->color(fn (ComprobanteFiscal $record): string => $record->tipo_sat_color)
+                    ->formatStateUsing(fn (ComprobanteFiscal $record): string => $record->tipo_sat_label),
+
+                TextColumn::make('complemento')
+                    ->label('Complemento')
+                    ->badge()
+                    ->color('info')
+                    ->formatStateUsing(fn (ComprobanteFiscal $record): ?string => $record->complemento_label)
+                    ->placeholder('—')
+                    ->toggleable(),
 
                 TextColumn::make('folio')
                     ->label('Serie / Folio')
@@ -112,11 +129,33 @@ class ComprobanteFiscalsTable
             ->defaultSort('fecha_emision', 'desc')
             ->filters([
                 SelectFilter::make('tipo')
-                    ->label('Tipo de Comprobante')
+                    ->label('Dirección')
                     ->options([
-                        'ingreso' => 'Ingreso (Facturas Emitidas)',
-                        'egreso' => 'Egreso (Gastos y Deducciones)',
+                        'ingreso' => 'Emitidas (Ingresos)',
+                        'egreso' => 'Recibidas (Gastos)',
                         'retencion' => 'Retención de Impuestos',
+                    ]),
+                SelectFilter::make('tipo_comprobante_sat')
+                    ->label('Tipo CFDI SAT')
+                    ->options([
+                        'I' => 'Factura (I)',
+                        'E' => 'Nota de Crédito (E)',
+                        'P' => 'Complemento de Pago (P)',
+                        'N' => 'Nómina (N)',
+                        'T' => 'Traslado / Carta Porte (T)',
+                    ]),
+                SelectFilter::make('complemento')
+                    ->label('Complemento')
+                    ->options([
+                        'pagos' => 'Pagos 2.0 (REP)',
+                        'nomina' => 'Nómina 1.2',
+                        'cartaporte' => 'Carta Porte',
+                    ]),
+                SelectFilter::make('estado_sat')
+                    ->label('Estado SAT')
+                    ->options([
+                        'vigente' => 'Vigente',
+                        'cancelado' => 'Cancelado',
                     ]),
                 SelectFilter::make('metodo_pago')
                     ->label('Método de Pago')
@@ -128,6 +167,27 @@ class ComprobanteFiscalsTable
                     ->label('¿Es Deducible?'),
             ])
             ->recordActions([
+                Action::make('verificar_estatus_sat')
+                    ->label('Estatus SAT')
+                    ->icon('heroicon-o-shield-check')
+                    ->color('warning')
+                    ->tooltip('Consultar vigencia real en el WebService público del SAT')
+                    ->action(function (ComprobanteFiscal $record, SatStatusService $satStatus): void {
+                        try {
+                            $result = $satStatus->checkAndUpdate($record);
+                            Notification::make()
+                                ->title("Estatus SAT: {$result['estado']}")
+                                ->body("UUID: {$record->uuid}. {$result['es_cancelable']}")
+                                ->color(strtolower($result['estado']) === 'cancelado' ? 'danger' : 'success')
+                                ->send();
+                        } catch (Throwable $e) {
+                            Notification::make()
+                                ->title('Error al consultar SAT')
+                                ->body($e->getMessage())
+                                ->danger()
+                                ->send();
+                        }
+                    }),
                 Action::make('ver_pdf')
                     ->label('PDF')
                     ->icon('heroicon-o-document-text')

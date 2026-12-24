@@ -8,9 +8,12 @@ use App\Models\ComprobanteFiscal;
 use App\Models\User;
 use App\Services\SatCertificateService;
 use App\Services\SatDescargaMasivaService;
+use App\Services\SatStatusService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use PhpCfdi\SatWsDescargaMasiva\PackageReader\MetadataItem;
 use PhpCfdi\SatWsDescargaMasiva\WebClient\Request;
 use PhpCfdi\SatWsDescargaMasiva\WebClient\Response;
 use PhpCfdi\SatWsDescargaMasiva\WebClient\WebClientInterface;
@@ -227,6 +230,129 @@ XML);
         $this->assertEquals('error', $syncs[0]->estado);
         $this->assertStringContainsString('5', $syncs[0]->mensaje);
         $this->assertStringContainsString('Rechazada', $syncs[0]->mensaje);
+    }
+
+    public function test_imports_pagos_nomina_cartaporte_egreso_and_metadata_cancellations(): void
+    {
+        $user = User::factory()->create(['rfc' => 'PEAJ890521XXX']);
+        $service = app(SatDescargaMasivaService::class);
+
+        $uuidPago = '66666666-6666-4666-8666-666666666666';
+        $xmlPago = <<<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" xmlns:pago20="http://www.sat.gob.mx/Pagos20"
+    Version="4.0" Serie="P" Folio="10" Fecha="2026-12-10T12:00:00" SubTotal="0" Moneda="XXX" Total="0" TipoDeComprobante="P">
+    <cfdi:Emisor Rfc="PEAJ890521XXX" Nombre="EMISOR" RegimenFiscal="612"/>
+    <cfdi:Receptor Rfc="CLI010101AAA" Nombre="CLIENTE" UsoCFDI="CP01"/>
+    <cfdi:Conceptos><cfdi:Concepto ClaveProdServ="84111506" Cantidad="1" ClaveUnidad="ACT" Descripcion="Pago" ValorUnitario="0" Importe="0"/></cfdi:Conceptos>
+    <cfdi:Complemento>
+        <pago20:Pagos Version="2.0"><pago20:Totales MontoTotalPagos="11600.00"/></pago20:Pagos>
+        <tfd:TimbreFiscalDigital UUID="{$uuidPago}" FechaTimbrado="2026-12-10T12:00:05" RfcProvCertif="SAT970701NN3"/>
+    </cfdi:Complemento>
+</cfdi:Comprobante>
+XML;
+
+        $uuidNomina = '77777777-7777-4777-8777-777777777777';
+        $xmlNominaRecibida = <<<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" xmlns:nomina12="http://www.sat.gob.mx/nomina12"
+    Version="4.0" Serie="NOM" Folio="55" Fecha="2026-12-15T12:00:00" SubTotal="15000" Moneda="MXN" Total="13200" TipoDeComprobante="N" MetodoPago="PUE">
+    <cfdi:Emisor Rfc="EMP010101AAA" Nombre="PATRON SA" RegimenFiscal="601"/>
+    <cfdi:Receptor Rfc="PEAJ890521XXX" Nombre="JUAN PEREZ" UsoCFDI="CN01"/>
+    <cfdi:Conceptos><cfdi:Concepto ClaveProdServ="84111505" Cantidad="1" ClaveUnidad="ACT" Descripcion="Pago de nómina" ValorUnitario="15000" Importe="15000"/></cfdi:Conceptos>
+    <cfdi:Complemento>
+        <nomina12:Nomina Version="1.2" TipoNomina="O"><nomina12:Deducciones TotalImpuestosRetenidos="1800.00"/></nomina12:Nomina>
+        <tfd:TimbreFiscalDigital UUID="{$uuidNomina}" FechaTimbrado="2026-12-15T12:00:05" RfcProvCertif="SAT970701NN3"/>
+    </cfdi:Complemento>
+</cfdi:Comprobante>
+XML;
+
+        $uuidTraslado = '88888888-8888-4888-8888-888888888888';
+        $xmlCartaPorte = <<<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" xmlns:cartaporte31="http://www.sat.gob.mx/CartaPorte31"
+    Version="4.0" Serie="CP" Folio="9" Fecha="2026-12-16T12:00:00" SubTotal="0" Moneda="XXX" Total="0" TipoDeComprobante="T">
+    <cfdi:Emisor Rfc="PEAJ890521XXX" Nombre="EMISOR" RegimenFiscal="612"/>
+    <cfdi:Receptor Rfc="PEAJ890521XXX" Nombre="EMISOR" UsoCFDI="S01"/>
+    <cfdi:Conceptos><cfdi:Concepto ClaveProdServ="78101800" Cantidad="1" ClaveUnidad="E48" Descripcion="Traslado de mercancía" ValorUnitario="0" Importe="0"/></cfdi:Conceptos>
+    <cfdi:Complemento>
+        <cartaporte31:CartaPorte Version="3.1" TranspInternac="No"/>
+        <tfd:TimbreFiscalDigital UUID="{$uuidTraslado}" FechaTimbrado="2026-12-16T12:00:05" RfcProvCertif="SAT970701NN3"/>
+    </cfdi:Complemento>
+</cfdi:Comprobante>
+XML;
+
+        $cfdiPago = $service->importCfdiXml($user, $xmlPago, SatDescargaMasivaService::ALCANCE_EMITIDOS);
+        $this->assertEquals('P', $cfdiPago->tipo_comprobante_sat);
+        $this->assertEquals('pagos', $cfdiPago->complemento);
+        $this->assertEquals(11600.00, (float) $cfdiPago->monto_pagado);
+        $this->assertFalse($cfdiPago->es_deducible);
+
+        $cfdiNomina = $service->importCfdiXml($user, $xmlNominaRecibida, SatDescargaMasivaService::ALCANCE_RECIBIDOS);
+        $this->assertEquals('N', $cfdiNomina->tipo_comprobante_sat);
+        $this->assertEquals('nomina', $cfdiNomina->complemento);
+        $this->assertEquals(1800.00, (float) $cfdiNomina->isr_retenido);
+        $this->assertFalse($cfdiNomina->es_deducible);
+
+        $cfdiCarta = $service->importCfdiXml($user, $xmlCartaPorte, SatDescargaMasivaService::ALCANCE_EMITIDOS);
+        $this->assertEquals('T', $cfdiCarta->tipo_comprobante_sat);
+        $this->assertEquals('cartaporte', $cfdiCarta->complemento);
+        $this->assertFalse($cfdiCarta->es_deducible);
+
+        // Metadata with estatus=0 marks existing XML CFDI as cancelado without erasing its XML path
+        $metaCancelado = new MetadataItem([
+            'uuid' => $uuidPago,
+            'rfcEmisor' => 'PEAJ890521XXX',
+            'nombreEmisor' => 'EMISOR',
+            'rfcReceptor' => 'CLI010101AAA',
+            'nombreReceptor' => 'CLIENTE',
+            'fechaEmision' => '2026-12-10 12:00:00',
+            'monto' => '0',
+            'efectoComprobante' => 'P',
+            'estatus' => '0',
+        ]);
+        $updated = $service->importMetadataItem($user, $metaCancelado, SatDescargaMasivaService::ALCANCE_EMITIDOS);
+        $this->assertEquals('cancelado', $updated->estado_sat);
+        $this->assertNotNull($updated->archivo_xml);
+    }
+
+    public function test_sat_status_service_queries_public_soap_and_marks_cancelled(): void
+    {
+        $user = User::factory()->create(['rfc' => 'PEAJ890521XXX']);
+        $cfdi = ComprobanteFiscal::create([
+            'user_id' => $user->id,
+            'uuid' => '99999999-9999-4999-8999-999999999999',
+            'tipo' => 'ingreso',
+            'tipo_comprobante_sat' => 'I',
+            'emisor_rfc' => 'PEAJ890521XXX',
+            'emisor_nombre' => 'EMISOR',
+            'receptor_rfc' => 'CLI010101AAA',
+            'receptor_nombre' => 'CLIENTE',
+            'fecha_emision' => now(),
+            'subtotal' => 1000,
+            'total' => 1160,
+            'concepto_principal' => 'Servicio',
+            'mes' => now()->month,
+            'anio' => now()->year,
+            'estado_sat' => 'vigente',
+        ]);
+
+        Http::fake([
+            'https://consultaqr.facturaelectronica.sat.gob.mx/ConsultaCFDIService.svc' => Http::response(<<<'XML'
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+    <s:Body><ConsultaResponse xmlns="http://tempuri.org/"><ConsultaResult xmlns:a="http://schemas.datacontract.org/2004/07/Sat.Cfdi.Negocio.ConsultaCfdi.Servicio">
+        <a:CodigoEstatus>S - Comprobante obtenido satisfactoriamente.</a:CodigoEstatus>
+        <a:EsCancelable>Cancelable con aceptación</a:EsCancelable>
+        <a:Estado>Cancelado</a:Estado>
+        <a:EstatusCancelacion>Cancelado con aceptación</a:EstatusCancelacion>
+    </ConsultaResult></ConsultaResponse></s:Body>
+</s:Envelope>
+XML, 200),
+        ]);
+
+        $res = app(SatStatusService::class)->checkAndUpdate($cfdi);
+        $this->assertEquals('Cancelado', $res['estado']);
+        $this->assertEquals('cancelado', $cfdi->fresh()->estado_sat);
     }
 
     private function createUserWithValidFiel(string $rfc): User
