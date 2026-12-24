@@ -30,4 +30,9 @@ class SincronizacionSat extends Model
     {
         return $this->belongsTo(User::class);
     }
+
+    public function taxpayer(): BelongsTo
+    {
+        return $this->belongsTo(Taxpayer::class);
+    }
 }

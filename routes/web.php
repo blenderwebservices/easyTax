@@ -1,18 +1,76 @@
 <?php
 
 use App\Http\Controllers\DocumentoFiscalController;
+use App\Livewire\Auth\RegisterOnboarding;
+use App\Livewire\Checkout\PlanCheckout;
 use App\Models\ComprobanteFiscal;
 use App\Models\DeclaracionMensual;
+use App\Models\Invoice;
+use App\Models\Plan;
 use App\Models\User;
+use App\Services\Payments\MercadoPagoGateway;
+use App\Services\Payments\StripeGateway;
+use App\Services\TaxpayerContextService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
-// Landing page interactiva basada en docs/landing.html
+// Landing page pública con planes de suscripción
 Route::get('/', function () {
-    return view('landing');
+    $plans = Schema::hasTable('plans') ? Plan::active()->get() : collect();
+
+    return view('landing', compact('plans'));
 });
+
+Route::get('/register', RegisterOnboarding::class)->name('register');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/checkout', PlanCheckout::class)->name('checkout.index');
+
+    Route::post('/admin/switch-taxpayer', function (Request $request, TaxpayerContextService $context) {
+        $validated = $request->validate([
+            'taxpayer_id' => ['required', 'integer'],
+        ]);
+
+        $context->setActiveTaxpayer($request->user(), (int) $validated['taxpayer_id']);
+
+        return back();
+    })->name('admin.switch-taxpayer');
+
+    Route::get('/invoices/{invoice}/xml', function (Invoice $invoice) {
+        abort_unless($invoice->user_id === Auth::id() || Auth::user()->is_admin, 403);
+        abort_unless($invoice->xml_path && Storage::disk('local')->exists($invoice->xml_path), 404);
+
+        return response(Storage::disk('local')->get($invoice->xml_path), 200, [
+            'Content-Type' => 'application/xml',
+            'Content-Disposition' => 'attachment; filename="CFDI-'.($invoice->sat_uuid ?: $invoice->id).'.xml"',
+        ]);
+    })->name('invoices.download.xml');
+
+    Route::get('/invoices/{invoice}/pdf', function (Invoice $invoice) {
+        abort_unless($invoice->user_id === Auth::id() || Auth::user()->is_admin, 403);
+        abort_unless($invoice->pdf_path && Storage::disk('local')->exists($invoice->pdf_path), 404);
+
+        return response(Storage::disk('local')->get($invoice->pdf_path), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="CFDI-'.($invoice->sat_uuid ?: $invoice->id).'.pdf"',
+        ]);
+    })->name('invoices.download.pdf');
+});
+
+Route::post('/webhooks/stripe', function (Request $request, StripeGateway $gateway) {
+    try {
+        return response()->json($gateway->handleWebhook($request));
+    } catch (Throwable $e) {
+        return response()->json(['error' => $e->getMessage()], 400);
+    }
+})->name('webhooks.stripe');
+
+Route::post('/webhooks/mercadopago', function (Request $request, MercadoPagoGateway $gateway) {
+    return response()->json($gateway->handleWebhook($request));
+})->name('webhooks.mercadopago');
 
 // Acceso Demo Rápido de 1 clic al panel Filament
 Route::get('/demo-login', function () {

@@ -121,6 +121,7 @@
 
             <nav class="hidden lg:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-300">
                 <a href="#perfiles" class="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">¿Para quién es?</a>
+                <a href="#planes" class="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Planes y Precios</a>
                 <a href="#funcionalidades" class="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Funcionalidades</a>
                 <a href="#simulador" class="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Simulador Fiscal</a>
             </nav>
@@ -348,6 +349,75 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </section>
+
+    <!-- Planes y Precios -->
+    <section id="planes" class="py-16 lg:py-24 border-t border-slate-200 dark:border-slate-900">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+            <div class="text-center max-w-3xl mx-auto space-y-3">
+                <span class="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">Planes Anuales en MXN</span>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">Paga solo por los RFCs que necesitas administrar</h2>
+                <p class="text-slate-600 dark:text-slate-400 text-sm sm:text-base">
+                    Todos los planes incluyen cálculo de declaraciones, descarga y gestión de CFDIs 4.0 y bóveda documental.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+                @foreach($plans as $plan)
+                    <div class="relative rounded-3xl p-7 flex flex-col justify-between transition-all {{ $plan->is_popular ? 'bg-white dark:bg-slate-900 border-2 border-emerald-500 ring-4 ring-emerald-500/15 shadow-2xl' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm' }}">
+                        @if($plan->is_popular)
+                            <span class="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-emerald-500 text-white dark:text-slate-950 shadow">
+                                Más popular
+                            </span>
+                        @endif
+
+                        <div class="space-y-5">
+                            <div>
+                                <h3 class="text-xl font-extrabold text-slate-900 dark:text-white">{{ $plan->name }}</h3>
+                                <p class="text-xs font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+                                    {{ $plan->max_rfcs === 1 ? '1 RFC incluido' : "Hasta {$plan->max_rfcs} RFCs" }}
+                                    @if($plan->allows_extra_rfcs)
+                                        <span class="text-slate-500 dark:text-slate-400 font-normal">(+ adicionales)</span>
+                                    @endif
+                                </p>
+                            </div>
+
+                            <div class="pb-4 border-b border-slate-200 dark:border-slate-800">
+                                <div class="flex items-baseline gap-1.5">
+                                    <span class="text-3xl font-black text-slate-900 dark:text-white font-mono">${{ number_format((float) $plan->price_annual_mxn, 0) }}</span>
+                                    <span class="text-xs text-slate-500 dark:text-slate-400">MXN / año</span>
+                                </div>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                                    Equivalente a ~${{ number_format((float) $plan->price_monthly_mxn, 0) }} MXN / mes
+                                </p>
+                            </div>
+
+                            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{{ $plan->target_audience }}</p>
+
+                            <ul class="space-y-2.5 text-xs text-slate-700 dark:text-slate-300">
+                                @foreach(($plan->features_json ?? []) as $feature)
+                                    <li class="flex items-start gap-2">
+                                        <span class="text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
+                                        <span>{{ $feature }}</span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+
+                        <div class="pt-6">
+                            <a href="{{ route('register', ['plan' => $plan->slug]) }}"
+                               class="w-full inline-flex items-center justify-center px-5 py-3 rounded-xl font-bold text-sm transition-all {{ $plan->is_popular ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-500/25' : 'bg-slate-900 dark:bg-slate-800 hover:bg-emerald-600 text-white' }}">
+                                Contratar plan
+                            </a>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+
+            <p class="text-center text-xs text-slate-500 dark:text-slate-400 max-w-2xl mx-auto">
+                ¿Eres contribuyente y manejas tu RFC personal y el de tu empresa? No necesitas ser contador; elige el plan según el número de RFCs que quieras administrar.
+            </p>
         </div>
     </section>
 

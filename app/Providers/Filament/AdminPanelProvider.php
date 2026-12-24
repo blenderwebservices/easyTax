@@ -6,6 +6,7 @@ use App\Filament\Widgets\GraficoFiscalWidget;
 use App\Filament\Widgets\RegimenFiscalWidget;
 use App\Filament\Widgets\ResumenFiscalWidget;
 use App\Filament\Widgets\UltimosCfdisWidget;
+use App\Services\TaxpayerContextService;
 use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -97,6 +98,42 @@ class AdminPanelProvider extends PanelProvider
                     return new HtmlString(
                         '<script>localStorage.setItem("theme", '.json_encode($themeBack).');</script>'
                     );
+                }
+            )
+            ->renderHook(
+                PanelsRenderHook::USER_MENU_BEFORE,
+                function (): HtmlString {
+                    $user = Auth::user();
+                    if (! $user) {
+                        return new HtmlString('');
+                    }
+
+                    $context = app(TaxpayerContextService::class);
+                    $active = $context->getActiveTaxpayer($user);
+                    $taxpayers = $user->activeTaxpayers()->orderBy('rfc')->get();
+
+                    if ($taxpayers->isEmpty()) {
+                        return new HtmlString('');
+                    }
+
+                    $action = e(route('admin.switch-taxpayer'));
+                    $csrf = e(csrf_token());
+                    $options = '';
+                    foreach ($taxpayers as $tp) {
+                        $selected = $active && $active->id === $tp->id ? 'selected' : '';
+                        $label = e($tp->rfc.' — '.mb_strimwidth((string) $tp->razon_social, 0, 20, '…'));
+                        $options .= "<option value=\"{$tp->id}\" {$selected}>{$label}</option>";
+                    }
+
+                    return new HtmlString(<<<HTML
+<form method="POST" action="{$action}" class="hidden sm:flex items-center mr-2">
+    <input type="hidden" name="_token" value="{$csrf}">
+    <select name="taxpayer_id" onchange="this.form.submit()" aria-label="RFC Activo"
+        class="text-xs font-mono font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 px-2.5 py-1.5">
+        {$options}
+    </select>
+</form>
+HTML);
                 }
             )
             ->renderHook(

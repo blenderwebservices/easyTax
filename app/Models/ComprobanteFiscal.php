@@ -35,6 +35,11 @@ class ComprobanteFiscal extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function taxpayer(): BelongsTo
+    {
+        return $this->belongsTo(Taxpayer::class);
+    }
+
     public function getTipoBadgeColorAttribute(): string
     {
         return match ($this->tipo) {

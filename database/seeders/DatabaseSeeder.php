@@ -14,6 +14,8 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->call(PlanSeeder::class);
+
         // 1. Crear el usuario Juan Pérez (del landing de DeclaraFácil)
         $user = User::updateOrCreate(
             ['email' => 'juan.perez@easytax.mx'],

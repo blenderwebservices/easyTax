@@ -42,6 +42,11 @@ class DeclaracionMensual extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function taxpayer(): BelongsTo
+    {
+        return $this->belongsTo(Taxpayer::class);
+    }
+
     public function calcular(): void
     {
         $regimen = $this->regimen_fiscal ?: ($this->user?->regimen_fiscal ?? 'actividad_empresarial');

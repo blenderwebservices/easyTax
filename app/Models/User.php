@@ -35,6 +35,8 @@ class User extends Authenticatable implements FilamentUser
             'csd_configurado' => 'boolean',
             'fiel_vigencia' => 'datetime',
             'csd_vigencia' => 'datetime',
+            'terms_accepted_at' => 'datetime',
+            'is_admin' => 'boolean',
         ];
     }
 
@@ -56,6 +58,65 @@ class User extends Authenticatable implements FilamentUser
     public function sincronizacionesSat(): HasMany
     {
         return $this->hasMany(SincronizacionSat::class);
+    }
+
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
+    public function activeSubscription(): ?Subscription
+    {
+        return $this->subscriptions()
+            ->with('plan')
+            ->where('status', Subscription::STATUS_ACTIVE)
+            ->where(function ($query): void {
+                $query->whereNull('ends_at')->orWhere('ends_at', '>', now());
+            })
+            ->latest('id')
+            ->first();
+    }
+
+    public function taxpayers(): HasMany
+    {
+        return $this->hasMany(Taxpayer::class, 'owner_user_id');
+    }
+
+    public function activeTaxpayers(): HasMany
+    {
+        return $this->taxpayers()->where('is_active', true);
+    }
+
+    public function maxAllowedRfcs(): int
+    {
+        $subscription = $this->activeSubscription();
+
+        return $subscription ? $subscription->maxAllowedRfcs() : 1;
+    }
+
+    public function canAddTaxpayer(): bool
+    {
+        return $this->activeTaxpayers()->count() < $this->maxAllowedRfcs();
+    }
+
+    public function isAccountantProfile(): bool
+    {
+        return in_array($this->profile_type, ['accountant', 'firm'], true);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function billingProfiles(): HasMany
+    {
+        return $this->hasMany(BillingProfile::class);
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
     }
 
     public function documentosFiscales(): HasMany
