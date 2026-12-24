@@ -15,9 +15,12 @@ class FrontendNavigationTest extends TestCase
         $response = $this->get('/');
 
         $response->assertStatus(200);
-        $response->assertSee('Contribuyente Solitario');
+        $response->assertSee('Contribuyente Independiente');
         $response->assertSee('Contadores y Despachos');
         $response->assertSee('Resumen Fiscal');
+        $response->assertSee('Elegir mi plan');
+        $response->assertSee('Preguntas Frecuentes');
+        $response->assertSee('FAQPage');
     }
 
     public function test_frontend_shows_login_link_for_guests_and_panel_link_for_registered_users(): void
@@ -42,5 +45,27 @@ class FrontendNavigationTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('Sitio Principal (Frontend)');
+    }
+
+    public function test_landing_displays_bank_security_payment_logos_and_legal_footer_links(): void
+    {
+        $response = $this->get('/');
+
+        $response->assertOk();
+        $response->assertSee('Ver Planes y Empezar');
+        $response->assertSee('Probar Simulador Fiscal');
+        $response->assertSee('Seguridad Bancaria para tu e.Firma');
+        $response->assertSee('Cifrado AES-256');
+        $response->assertSee('Stripe');
+        $response->assertSee('Mercado Pago');
+        $response->assertSee(route('legal.privacy'), false);
+        $response->assertSee(route('legal.terms'), false);
+        $response->assertSee(route('legal.security'), false);
+        $response->assertSee('soporte@easytax.axiacorehub.com');
+        $response->assertSee('AxiaCore Hub S.A.S. de C.V.');
+
+        $this->get(route('legal.privacy'))->assertOk()->assertSee('Aviso de Privacidad');
+        $this->get(route('legal.terms'))->assertOk()->assertSee('Términos de Servicio');
+        $this->get(route('legal.security'))->assertOk()->assertSee('Política de Seguridad');
     }
 }

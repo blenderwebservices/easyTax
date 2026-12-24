@@ -73,7 +73,7 @@ class PlanSeeder extends Seeder
                 'price_monthly_mxn' => 749.17,
                 'target_audience' => 'Despachos contables. Permite comprar paquetes de +5 RFCs adicionales.',
                 'features_json' => [
-                    'Hasta 25 RFCs base (+ paquetes de 5 adicionales)',
+                    'Hasta 25 RFCs base (+ paquetes de 5 RFCs por $1,490 MXN/año)',
                     'Gestión centralizada para equipos contables',
                     'Acuses y representaciones impresas listas para clientes',
                     'Soporte prioritario para cierres mensuales',

@@ -26,6 +26,69 @@ Route::get('/', function () {
 
 Route::get('/register', RegisterOnboarding::class)->name('register');
 
+Route::get('/aviso-de-privacidad', function () {
+    return view('legal.document', [
+        'title' => 'Aviso de Privacidad',
+        'updatedAt' => 'Diciembre 2026',
+        'sections' => [
+            [
+                'heading' => '1. Responsable del tratamiento',
+                'body' => 'AxiaCore Hub S.A.S. de C.V. (operador de easyTax) es responsable del uso y protección de sus datos personales y fiscales conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP).',
+            ],
+            [
+                'heading' => '2. Datos recabados y finalidad',
+                'body' => 'Recabamos nombre, correo electrónico, teléfono, RFC, datos de facturación CFDI 4.0 y, cuando el usuario los carga voluntariamente, certificados FIEL y CSD exclusivamente para autenticar descargas ante el SAT, calcular declaraciones, emitir comprobantes y gestionar su suscripción.',
+            ],
+            [
+                'heading' => '3. Derechos ARCO y contacto',
+                'body' => 'Puede ejercer sus derechos de Acceso, Rectificación, Cancelación u Oposición enviando un correo a soporte@easytax.axiacorehub.com.',
+            ],
+        ],
+    ]);
+})->name('legal.privacy');
+
+Route::get('/terminos-de-servicio', function () {
+    return view('legal.document', [
+        'title' => 'Términos de Servicio',
+        'updatedAt' => 'Diciembre 2026',
+        'sections' => [
+            [
+                'heading' => '1. Alcance del servicio',
+                'body' => 'easyTax provee herramientas tecnológicas para descarga masiva de CFDIs del SAT, cálculo fiscal orientativo y gestión administrativa por capacidad de RFCs contratados.',
+            ],
+            [
+                'heading' => '2. Suscripciones y facturación',
+                'body' => 'Los planes son anuales en MXN y limitan el número de RFCs activos según el plan elegido. La factura CFDI 4.0 de cualquier pago aprobado puede solicitarse en el checkout o desde Mis Pagos dentro del mismo mes calendario del pago.',
+            ],
+            [
+                'heading' => '3. Responsabilidad del contribuyente',
+                'body' => 'El usuario es responsable de la veracidad de sus credenciales ante el SAT y de validar sus cifras antes de presentar declaraciones definitivas.',
+            ],
+        ],
+    ]);
+})->name('legal.terms');
+
+Route::get('/politica-de-seguridad', function () {
+    return view('legal.document', [
+        'title' => 'Política de Seguridad',
+        'updatedAt' => 'Diciembre 2026',
+        'sections' => [
+            [
+                'heading' => '1. Cifrado AES-256',
+                'body' => 'Todas las contraseñas de llaves privadas (.key) de e.Firma y CSD se cifran con AES-256-CBC antes de almacenarse en base de datos. Nunca se guardan ni registran contraseñas en texto plano.',
+            ],
+            [
+                'heading' => '2. Aislamiento estricto por usuario y RFC',
+                'body' => 'Los archivos .cer, .key y XMLs descargados se almacenan en directorios privados fuera de la raíz pública web, aislados por usuario y contribuyente.',
+            ],
+            [
+                'heading' => '3. Pagos delegados PCI-DSS',
+                'body' => 'easyTax no almacena números de tarjeta; los cobros se procesan directamente en Stripe y Mercado Pago bajo cifrado TLS.',
+            ],
+        ],
+    ]);
+})->name('legal.security');
+
 Route::middleware('auth')->group(function () {
     Route::get('/checkout', PlanCheckout::class)->name('checkout.index');
 
