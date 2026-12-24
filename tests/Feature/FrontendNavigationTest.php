@@ -47,6 +47,22 @@ class FrontendNavigationTest extends TestCase
         $response->assertSee('Sitio Principal (Frontend)');
     }
 
+    public function test_admin_loads_cleanly_even_with_stale_encrypted_csd_or_fiel_password(): void
+    {
+        $user = User::factory()->create([
+            'rfc' => 'PEAJ890521XXX',
+            'csd_configurado' => true,
+        ]);
+
+        User::whereKey($user->id)->update([
+            'csd_password' => 'eyJpdiI6ImZha2UiLCJ2YWx1ZSI6ImZha2UiLCJtYWMiOiJpbnZhbGlkIn0=',
+        ]);
+
+        $this->actingAs($user->fresh())
+            ->get('/admin')
+            ->assertOk();
+    }
+
     public function test_landing_displays_bank_security_payment_logos_and_legal_footer_links(): void
     {
         $response = $this->get('/');

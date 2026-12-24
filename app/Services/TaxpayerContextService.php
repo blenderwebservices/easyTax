@@ -7,6 +7,7 @@ use App\Models\DeclaracionMensual;
 use App\Models\SincronizacionSat;
 use App\Models\Taxpayer;
 use App\Models\User;
+use Illuminate\Contracts\Encryption\DecryptException;
 
 class TaxpayerContextService
 {
@@ -23,6 +24,24 @@ class TaxpayerContextService
             return null;
         }
 
+        $fielPassword = null;
+        $fielConfigurada = (bool) $user->fiel_configurada;
+        try {
+            $fielPassword = $user->fiel_password;
+        } catch (DecryptException) {
+            $fielPassword = null;
+            $fielConfigurada = false;
+        }
+
+        $csdPassword = null;
+        $csdConfigurado = (bool) $user->csd_configurado;
+        try {
+            $csdPassword = $user->csd_password;
+        } catch (DecryptException) {
+            $csdPassword = null;
+            $csdConfigurado = false;
+        }
+
         $taxpayer = Taxpayer::firstOrCreate(
             [
                 'owner_user_id' => $user->id,
@@ -37,14 +56,14 @@ class TaxpayerContextService
                 'sat_last_synced_at' => $user->sat_last_synced_at,
                 'fiel_cer_path' => $user->fiel_cer_path,
                 'fiel_key_path' => $user->fiel_key_path,
-                'fiel_password' => $user->fiel_password,
-                'fiel_configurada' => (bool) $user->fiel_configurada,
+                'fiel_password' => $fielPassword,
+                'fiel_configurada' => $fielConfigurada,
                 'fiel_vigencia' => $user->fiel_vigencia,
                 'csd_cer_path' => $user->csd_cer_path,
                 'csd_key_path' => $user->csd_key_path,
-                'csd_password' => $user->csd_password,
+                'csd_password' => $csdPassword,
                 'csd_numero_serie' => $user->csd_numero_serie,
-                'csd_configurado' => (bool) $user->csd_configurado,
+                'csd_configurado' => $csdConfigurado,
                 'csd_vigencia' => $user->csd_vigencia,
                 'is_active' => true,
             ]
